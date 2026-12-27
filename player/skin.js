@@ -13,36 +13,70 @@ const NoteSkin=(()=>{
   names.push("touch","touch_each","touch_point","touch_point_each",
     "touchhold_0","touchhold_1","touchhold_2","touchhold_3","touchhold_border");
   let loaded=false;
-  const ready=Promise.all(names.map(async name=>{
+  const ready=!document.documentElement.hasAttribute("data-classic") ? Promise.resolve() : Promise.all(names.map(async name=>{
     const img=new Image();
     img.src="skin/"+name+".png";
     await img.decode();
     images[name]=img;
   })).then(()=>{loaded=true;},err=>console.warn("经典皮肤",err));
 
-  // The note faces carry a baked black drop shadow. Only EX notes drop it:
-  // their coloured glow sits behind the face and the shadow would read as a
-  // dark rim. Non-EX notes keep the original sprite untouched.
-  const shadowless=Object.create(null);
-  function stripShadow(name){
-    if(shadowless[name])return shadowless[name];
+  // Follow the opening from the centre up to the bright face. This separates
+  // the two baked shadows even in the notches of a star and along a HOLD.
+  function innerMask(p,w,h){
+    const mask=new Uint8Array(w*h), queue=new Uint32Array(w*h);
+    let end=0;
+    function visit(k){
+      if(mask[k])return;
+      const i=k*4;
+      if(p[i+3] && Math.max(p[i],p[i+1],p[i+2])>=160)return;
+      mask[k]=1;
+      queue[end++]=k;
+    }
+    visit(Math.floor(h/2)*w+Math.floor(w/2));
+    for(let j=0;j<end;j++){
+      const k=queue[j];
+      // An open or missing face must not bring back an exterior shadow.
+      if(k<w || k>=w*(h-1) || k%w===0 || k%w===w-1)return mask.fill(0);
+      visit(k-1);visit(k+1);visit(k-w);visit(k+w);
+    }
+    return mask;
+  }
+  const exFaces=Object.create(null);
+  function exFace(name){
+    if(exFaces[name])return exFaces[name];
     const img=images[name],canvas=document.createElement("canvas");
     canvas.width=img.width;canvas.height=img.height;
     const g=canvas.getContext("2d",{willReadFrequently:true});
     g.drawImage(img,0,0);
     const data=g.getImageData(0,0,canvas.width,canvas.height);
     const p=data.data;
-    let changed=false;
-    for(let i=0;i<p.length;i+=4)
-      if(p[i+3]&&Math.max(p[i],p[i+1],p[i+2])<160){p[i+3]=0;changed=true;}
-    if(changed)g.putImageData(data,0,0);
-    return (shadowless[name]=canvas);
+    const inside=innerMask(p,img.width,img.height);
+    for(let i=0;i<p.length;i+=4){
+      if(!p[i+3])continue;
+      if(inside[i/4]){
+        p[i+3]*=.85;
+        continue;
+      }
+      const peak=Math.max(p[i],p[i+1],p[i+2]);
+      if(name==="tap_each"){
+        // Remove the baked outer shadow without tinting the white rim
+        // or changing the classic yellow/orange sectors.
+        p[i+3]*=peak/255;
+        if(!peak)continue;
+        for(let ch=i;ch<i+3;ch++)p[ch]*=255/peak;
+      }else if(peak<160){
+        p[i+3]=0;
+      }
+    }
+    g.putImageData(data,0,0);
+    return (exFaces[name]=canvas);
   }
 
   // The EX halo sprites are white; tint them with the note's own colour.
   const exTint={tap:"#ff8fd0",star:"#8fd8ff",each:"#ffec80",br:"#ffb066"};
   const glows=Object.create(null);
   function exGlow(key,n,star){
+    const eachTap=n.each&&!n.br&&key==="tap";
     const color=n.br?exTint.br:n.each?exTint.each:star?exTint.star:exTint.tap;
     const id=key+"|"+color;
     if(glows[id])return glows[id];
@@ -52,6 +86,8 @@ const NoteSkin=(()=>{
     const g=canvas.getContext("2d");
     g.drawImage(img,0,0);
     g.globalCompositeOperation="source-in";
+    // The single warm halo is the only extra emphasis on an EX double.
+    if(eachTap)g.globalAlpha=.74;
     g.fillStyle=color;g.fillRect(0,0,canvas.width,canvas.height);
     glows[id]=canvas;
     return canvas;
@@ -67,7 +103,7 @@ const NoteSkin=(()=>{
     if(!star)c.rotate((n.key-.5)*turn/8);
     const scale=star ? .52 : .49;
     if(n.ex)centered(c,exGlow(key,n,star),scale);
-    centered(c,n.ex?stripShadow(key+suffix(n)):key+suffix(n),scale);
+    centered(c,n.ex?exFace(key+suffix(n)):key+suffix(n),scale);
   }
   function hold(c,n,length,s){
     // The ~104 px wide face needs 120 px between tips for a regular hexagon.
@@ -84,7 +120,7 @@ const NoteSkin=(()=>{
       c.drawImage(img,0,144,122,56,-w/2,bottom-cap,w,cap);
     }
     if(n.ex)strips(exGlow("hold",n,false));
-    strips(n.ex?stripShadow("hold"+suffix(n)):images["hold"+suffix(n)]);
+    strips(n.ex?exFace("hold"+suffix(n)):images["hold"+suffix(n)]);
   }
   function touch(c,n,t,lead,size){
     if(t>n.end||lead<=0)return;

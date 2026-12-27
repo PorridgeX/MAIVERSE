@@ -3,9 +3,10 @@
 const $ = id => document.getElementById(id);
 const ring = $("ring"), panel = $("previewCard");
 const ws = new WebSocket(new URL("events", location.href.replace("http:", "ws:")));
-const gradeNames = ["CRITICAL", "PERFECT", "GREAT", "GOOD", "MISS"];
+const gradeNames = ["CRITICAL PERFECT", "PERFECT", "GREAT", "GOOD", "MISS"];
 const categories = ["TAP", "HOLD", "TOUCH", "SLIDE", "BREAK"];
 const levels = ["", "EASY", "BASIC", "ADVANCED", "EXPERT", "MASTER", "Re:MASTER", "宴"];
+const playModes = {auto:"自动",manual:"手动",ai:"AI"};
 // Keep filter groups compact, but show whole chart constants to one decimal.
 const levelText=value=>/^\d+$/.test(value)?value+".0":value;
 const bucket = n => n.br ? "BREAK" : n.kind.endsWith("hold") ? "HOLD" : n.kind==="star" ? "TAP" : n.kind.toUpperCase();
@@ -14,10 +15,10 @@ let chart, plan, mode="auto", preferred="auto", state="loading", time=0, origin=
 let musicBus,percussion,lastPos=0,sampleNames=[];
 let master, countIn, seeking=null, backgroundTimer=null, lastPaint=0;
 let playing=false, muted=false, audioData=null, image=null, lastFrame=0;
-const artwork=["art","ambient","wingArt"].map($);
+const artwork=["art","ambient","wingArt","resultArt"].map($);
 const reducedMotion=matchMedia("(prefers-reduced-motion: reduce)");
 let coverFade=null;
-let combo=0, totals, hits, grades, refresh=true, tipTimer, current=0, epoch=0, pending=false;
+let combo=0, totals, hits, grades, breakCritical=0, breakPerfect=0, refresh=true, tipTimer, current=0, epoch=0, pending=false;
 let rate=0, remain=101;
 let playRate=1,reverseData=null,arrow=null;
 const practiceRate=()=>+$("speed").value;
@@ -55,7 +56,7 @@ function tip(text,ms=3000) {
 function send(data) {
   return new Promise((resolve,reject)=>{
     if(ws.readyState!==1){reject(Error("本地连接已关闭"));return;}
-    ws.send(JSON.stringify(data));
+    ws.send(data instanceof Uint8Array?data:JSON.stringify(data));
     requests.push([resolve,reject]);
   });
 }
@@ -69,7 +70,7 @@ ws.onclose=()=>{
   playing=false;syncBackground();
   stopSound();
   for(const [,reject] of requests.splice(0)) reject(Error("本地连接已关闭"));
-  tip("已断开连接，请重新启动 Orbit Lab",60000);
+  tip("已断开连接，请重新启动 MAIVERSE",60000);
 };
 function fail(e) {
   console.error(e); playing=false; stopSound(); state=chart?"paused":"loading";
@@ -77,7 +78,7 @@ function fail(e) {
 }
 function clearPlan(){
   const count=chart.notes.length;
-  plan={times:[],combos:[],grades:new Uint8Array(count),
+  plan={times:[],timing:[],combos:[],grades:new Uint8Array(count),
     judged:new Float64Array(count).fill(Infinity),scoreTimes:new Float64Array(count).fill(Infinity),
     directions:new Int8Array(count),progress:Array(count),tracks:[]};
   for(let i=0;i<count;i++){
@@ -85,21 +86,114 @@ function clearPlan(){
     if(n.kind==="slide")plan.progress[i]=chart.paths[n.shapes[0]].map(()=>[]);
   }
   combo=0;rate=0;remain=chart.ceiling;hits=categories.map(()=>0);grades=gradeNames.map(()=>0);
+  breakCritical=breakPerfect=0;
   $("delta").textContent=""; stats(0);
 }
-function makeRows(id,names) {
-  $(id).replaceChildren(...names.map(name=>{
-    const row=document.createElement("div"), dt=document.createElement("dt"), dd=document.createElement("dd");
-    dt.textContent=name; row.append(dt,dd);return row;
-  }));
-}
+const noteRows=Array.from($("noteCounts").children, row=>{
+  const value=document.createElement("b"), total=document.createElement("span");
+  row.querySelector("dd").append(value," / ",total);
+  return {value,total,row};
+});
+const gradeRows=gradeNames.map(name=>{
+  const row=document.createElement("div"), dt=document.createElement("dt"), dd=document.createElement("dd");
+  dt.textContent=name;row.append(dt,dd);$("handGrades").append(row);return dd;
+});
 function stats(value) {
-  $("achievementValue").textContent=value.toFixed(4)+"%";
-  $("noteCounts").querySelectorAll("dd").forEach((dd,i)=>dd.textContent=hits[i]+" / "+totals[i]);
-  $("handGrades").querySelectorAll("dd").forEach((dd,i)=>dd.textContent=grades[i]);
+  $("rateNumber").textContent=value.toFixed(4);
+  noteRows.forEach(({value,row},i)=>{
+    value.textContent=hits[i];
+    row.style.setProperty("--judged",100*hits[i]/(totals[i]||1)+"%");
+  });
+  OrbitUI.timing(plan.timing);
+  gradeRows.forEach((dd,i)=>dd.textContent=grades[i]);
+  $("breakCritical").textContent=breakCritical;
+  $("breakPerfect").textContent=breakPerfect;
+}
+// Results are a snapshot of the final judge feed, including any seek/replay.
+const Results=(()=>{
+  const ranks=[[100.5,"SSS+"],[100,"SSS"],[99.5,"SS+"],[99,"SS"],[98,"S+"],[97,"S"],
+    [94,"AAA"],[90,"AA"],[80,"A"],[75,"BBB"],[70,"BB"],[60,"B"],[50,"C"],[0,"D"]];
+  function badge(){
+    if(grades[4])return "";
+    if(grades[3])return "FULL COMBO";
+    if(grades[2])return "FULL COMBO+";
+    return breakPerfect?"ALL PERFECT":"ALL PERFECT+";
+  }
+  function show(){
+    const total=chart.notes.length;
+    const first=!plan.presented&&state==="end";
+    plan.presented=true;
+    $("resultOpen").hidden=true;
+    $("resultMode").textContent=playModes[mode]||"回放";
+    $("resultLevel").textContent=$("wingLevel").textContent;
+    $("resultTitle").textContent=chart.title;
+    $("resultArtist").textContent=chart.artist||"";
+    $("resultRate").textContent=rate.toFixed(4);
+    const rank=ranks.find(([min])=>rate>=min)[1], award=badge();
+    $("resultRank").textContent=rank;
+    $("resultBadge").textContent=award;
+    $("resultCombo").textContent=plan.combos.reduce((a,b)=>Math.max(a,b),0);
+    $("comboMax").textContent="/ "+total;
+    $("resultDX").textContent=3*grades[0]+2*grades[1]+grades[2];
+    $("dxMax").textContent="/ "+total*3;
+    const counts=categories.map(()=>gradeNames.map(()=>0));
+    chart.notes.forEach((note,i)=>counts[categories.indexOf(bucket(note))][grade(plan.grades[i])]++);
+    $("resultRows").replaceChildren(...[...counts,grades].map((values,i)=>{
+      const row=document.createElement("tr"),label=document.createElement("th");
+      label.scope="row";label.textContent=categories[i]||"合计";
+      row.append(label);
+      for(const n of values){
+        const cell=row.insertCell();
+        cell.textContent=n;
+        if(!n)cell.className="zero";
+      }
+      return row;
+    }));
+    const el=$("trackResults");
+    // A perfect clear takes precedence over the rank. A 101% clear is a
+    // second movement of AP+, independent of DX score and display rounding.
+    const honour=award==="ALL PERFECT+"?"ap-plus":award==="ALL PERFECT"?"ap":rank==="SSS+"?"sss":"";
+    if(honour)el.dataset.award=honour;
+    else delete el.dataset.award;
+    el.classList.toggle("maximum",honour==="ap-plus"&&chart.ceiling===101&&rate===101);
+    const perfect=honour.startsWith("ap");
+    $("awardLead").textContent=perfect?"ALL ":"";
+    $("awardWord").textContent=perfect?"PERFECT":honour==="sss"?"SSS":rank;
+    $("awardPlus").textContent=honour==="ap-plus"||honour==="sss"?"+":"";
+    $("proofLevel").textContent=$("resultLevel").textContent;
+    $("proofSong").textContent=chart.title;
+    el.classList.toggle("finale",first&&entryMotion.enabled());
+    el.hidden=false;
+    el.scrollTop=0;
+    OrbitUI.finish();
+    if(el.classList.contains("finale"))OrbitUI.revealResults(el);
+    if(!$("picker").open&&!$("prefs").open
+        &&!document.activeElement?.matches("input,select,button"))el.focus({preventScroll:true});
+  }
+  function hide(){
+    $("trackResults").hidden=true;
+    $("trackResults").classList.remove("finale","measured");
+    $("resultOpen").hidden=true;
+    refresh=true;
+  }
+  function dismiss(){
+    hide();
+    $("resultOpen").hidden=false;
+  }
+  return {show,hide,dismiss};
+})();
+
+function cacheHands(r){
+  if(!r.aiHands)return;
+  chart.aiHands=r.aiHands;chart.jackStyle=r.jackStyle;chart.limitMotion=r.limitMotion;
+  chart.aiHitScore=r.aiHits?OrbitHits.score(chart.notes,r.aiHits):null;
+}
+function scheduledScore(){
+  return mode==="auto"?chart.hitScore:mode==="ai"?chart.aiHitScore:null;
 }
 function accept(r,silent=false){
   if(r.reset){mode=r.mode;clearPlan();}
+  cacheHands(r);
   const delay=judgeDelay();
   plan.down=r.down;
   for(const [i,g,at] of r.heads){
@@ -114,19 +208,30 @@ function accept(r,silent=false){
     plan.scoreTimes[i]=end+delay;
     plan.directions[i]=Math.sign(diff||0);
     plan.times.push(end+delay);
+    if(Number.isFinite(diff)&&g<7)plan.timing.push([end,diff,grade(g)]);
     combo=g===7?0:combo+1;
     plan.combos.push(combo);
     hits[categories.indexOf(bucket(chart.notes[i]))]++;
-    grades[grade(g)]++;
+    const rank=grade(g);
+    grades[rank]++;
+    // Use final judgments only. P2 and P3 both count as PERFECT.
+    if(chart.notes[i].br){
+      if(rank===0)breakCritical++;
+      else if(rank===1)breakPerfect++;
+    }
+  }
+  if(r.events.length){
+    const diff=r.events.at(-1)[4];
     $("delta").textContent=diff===null?"":(diff>=0?"+":"")+diff.toFixed(1)+" ms";
   }
-  if(!silent && mode!=="auto" && playing)percussion?.judge(r,chart.notes);
+  if(!silent && playing && !scheduledScore())percussion?.judge(r,chart.notes);
   rate=r.percent;remain=r.remaining;
   if(r.events.length || r.reset)stats(r.percent);
   if(!playing)refresh=true;
 }
 function setCoverOpacity(opacity){
-  $("art").style.opacity=$("wingArt").style.opacity=String(opacity);
+  // A jacket already visible in the selector stays solid during the handoff.
+  $("art").style.opacity=$("wingArt").style.opacity=String(coverFade?.shared?1:opacity);
   $("ambient").style.opacity=String(opacity*Math.min(.54,+$("brightness").value/55));
 }
 function coverProgress(){
@@ -141,33 +246,39 @@ function coverProgress(){
   setCoverOpacity(opacity);
   return opacity;
 }
-function redraw(){
+function redraw(spectrum, bare=false, viewport){
   if(!chart||!plan||Landing.visible())return;
   const t=pos();
   // With no override OrbitChart animates the entire canonical autoplay, including slide tails.
-  View.render(ring,chart,t,+$("flow").value,+$("size").value,+$("touch").value,{
+  if($("trackResults").hidden||coverFade)View.render(ring,chart,t,+$("flow").value,+$("size").value,+$("touch").value,{
     center:$("center").value,rate,remain,
-    skin:"classic",effects:"visual",judgeText:$("judgeText").checked,
+    skin:$("noteSkin").value,judgeText:$("judgeText").checked,
     jacket:image,jacketReveal:coverProgress(),brightness:+$("brightness").value,
-    rotateStars:$("rotate").checked,
+    ...(bare?{decor:false}:{}),viewport,
+    rotateStars:$("rotate").checked,slideTiming:+$("slideTiming").value,
     sensors:$("zones").checked,labels:$("labels").checked,
-    hands:mode==="auto"?undefined:plan
+    hands:mode==="auto"?undefined:plan,
+    buttons:mode==="manual"?held.values():mode==="replay"?(plan.down||[]):undefined,
+    aiHands:mode==="ai"?chart.aiHands:undefined,
+    handTrails:$("handTrails").checked
   });
-  const bpm=chart.bpm.findLast(b=>b[0]<=t*1000)?.[1]??chart.bpm[0]?.[1]??120;
-  $("bpm").textContent=Number(bpm.toFixed(2));
+  if(viewport?.chartOnly)return;
+  const position=chart.beatAt(t);
+  $("bpm").textContent=Number(position.bpm.toFixed(2));
   if(panel.classList.contains("spacious")){
     $("wing").hidden=$("keys").checked;
     $("wingProgress").value=state==="ready"?0:Math.max(0,t/chart.duration);
     $("wingTime").textContent=stamp(state==="ready"?0:t)+" / "+stamp(chart.duration);
     $("wingBpm").textContent=$("bpm").textContent+" BPM";
+    if(!$("wing").hidden&&$("trackResults").hidden)OrbitUI.frame(position,spectrum);
   }
   if(!document.fullscreenElement&&!panel.classList.contains("wide")&&(refresh||clock()-lastFrame>.04)){
-    timeline(seeking??(state==="ready"?chart.start:t));lastFrame=clock();
+    timeline(seeking??(state==="ready"?chart.start:t),viewport?.timeline);lastFrame=clock();
   }
   refresh=false;
 }
-function timeline(t){
-  const canvas=$("density"), w=canvas.clientWidth,h=canvas.clientHeight;
+function timeline(t,size){
+  const canvas=$("density"), w=size?.width??canvas.clientWidth,h=size?.height??canvas.clientHeight;
   if(!w||!h)return;
   const ratio=devicePixelRatio||1;
   if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){
@@ -176,12 +287,14 @@ function timeline(t){
   const ctx=canvas.getContext("2d"),p=(t-chart.start)/(chart.duration-chart.start);
   ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,w,h);
   const step=w/chart.bins.length, peak=Math.max(...chart.bins,1);
+  const industrial=panel.dataset.theme==="industry";
+  const elapsed=industrial?"#ffe12c":"#bca4ff", upcoming=industrial?"#5a5d61":"#495266";
   for(const [i,n] of chart.bins.entries()){
     const bar=3+Math.sqrt(n/peak)*(h-10);
-    ctx.fillStyle=(i+.5)*step<=p*w?"#bca4ff":"#495266";
+    ctx.fillStyle=(i+.5)*step<=p*w?elapsed:upcoming;
     ctx.fillRect(i*step,(h-bar)/2,Math.max(1,step*.66),bar);
   }
-  ctx.fillStyle="#ece5ff";ctx.fillRect(Math.max(0,Math.min(w-2,p*w-1)),1,2,h-2);
+  ctx.fillStyle=industrial?"#ffffff":"#ece5ff";ctx.fillRect(Math.max(0,Math.min(w-2,p*w-1)),1,2,h-2);
   const tenths=state==="paused"||seeking!==null;
   const displayTime=tenths?Math.round(Math.max(0,t)*10):0;
   $("clock").textContent=tenths?stamp(displayTime/10)+"."+displayTime%10:stamp(t);
@@ -191,14 +304,16 @@ function timeline(t){
 }
 function update(){
   const label=playing?"暂停":state==="paused"?"继续播放":state==="end"?"重新播放":"播放";
-  $("play").title=label+(mode==="auto"?" (Space / Enter)":" (Enter)");$("play").ariaLabel=label;
+  $("play").title=label+(mode==="auto"||mode==="ai"?" (Space / Enter)":" (Enter)");$("play").ariaLabel=label;
   $("playIcon").toggleAttribute("hidden",playing);$("pauseIcon").toggleAttribute("hidden",!playing);
+  panel.dataset.transport=playing?"playing":state;
   $("stageInfo").dataset.playing=String(playing);
   $("stageState").textContent=playing?"播放中":({paused:"已暂停",end:"已结束",ready:"待播放",loading:"加载中"})[state];
-  $("mode").textContent=({manual:"手动",auto:"自动",replay:"回放"})[mode];
-  for(const id of ["auto","manual"])$(id).setAttribute("aria-pressed",String(mode===id));
+  $("mode").textContent=playModes[mode]||"回放";
+  $("handLegend").hidden=mode!=="ai";
+  for(const id of Object.keys(playModes))$(id).setAttribute("aria-pressed",String(mode===id));
   $("replayMode").hidden=mode!=="replay";
-  for(const id of ["auto","manual","play","prev","next","home","backHalf","aheadHalf","open","replays","library","difficulty","save","replay"])
+  for(const id of [...Object.keys(playModes),"play","prev","next","home","backHalf","aheadHalf","open","library","difficulty"])
     $(id).disabled=state==="loading";
   if(chart?.song<0)$("difficulty").disabled=true;
   $("stop").disabled=state==="ready"||state==="loading";
@@ -207,7 +322,7 @@ function update(){
   $("landing").classList.toggle("loadingSong",state==="loading");
   $("speed").disabled=$("normalSpeed").disabled=state==="loading"||!!arrow?.active;
   $("density").setAttribute("aria-disabled",String(mode==="manual"));
-  $("density").title=mode==="manual"?"手动模式可用 ±0.5s 微调":mode==="auto"?"点击或拖动跳转 · 左右键 ±5 秒，长按 3× 快退或快进":"点击或拖动跳转";
+  $("density").title=mode==="manual"?"手动模式可用 ±0.5s 微调":"点击或拖动跳转 · 左右键 ±5 秒"+(mode==="auto"?"，长按 3× 快退或快进":"");
   adjustVolume();syncBackground();refresh=true;
 }
 function volume(node,value){
@@ -218,7 +333,7 @@ function adjustVolume(){
   volume(master,muted?0:1);
   volume(musicBus,musicLevel);
   volume(countIn?.bus,$("countIn").checked?+$("noteVolume").value/100:0);
-  percussion?.configure(!muted&&$("sfx").checked,+$("noteVolume").value,channels);
+  percussion?.configure(!muted&&$("sfx").checked,+$("noteVolume").value,channels,$("hitLayer").value);
   $("audition").classList.toggle("masterOff",muted||!$("sfx").checked||+$("noteVolume").value===0);
   $("loud").toggleAttribute("hidden",muted);$("silent").toggleAttribute("hidden",!muted);
   $("mute").ariaLabel=muted?"取消静音":"全部静音";
@@ -253,6 +368,10 @@ function syncMusic(){
   if(skip>=buffer.duration)return;
   source=sound.createBufferSource();source.buffer=buffer;
   source.playbackRate.value=speed;
+  source.onended=({target})=>{
+    target.disconnect();
+    if(source===target)source=null;
+  };
   source.connect(musicBus);source.start(when,skip);
 }
 function syncSound(){
@@ -267,9 +386,15 @@ function syncSound(){
   if(playRate<0)return;
   startCues(time);
 }
+function startHits(from){
+  // All modes schedule chart cues with the music. Only AUTO and prepared
+  // AI runs know the judgment times in advance.
+  const score=scheduledScore();
+  percussion.start(score||chart.hitScore,from,origin,!!score,playRate);
+}
 function startCues(from){
   countIn.start(chart.beats,from,origin,playRate);
-  percussion.start(chart.hitScore,from,origin,mode==="auto",playRate);
+  startHits(from);
 }
 function changePracticeRate(speed){
   if(!playing){
@@ -288,6 +413,16 @@ function changePracticeRate(speed){
   percussion.stop();
   startCues(at);
 }
+function connectOutput(sound,master){
+  // Transparent at ordinary levels, round off peaks during dense chords.
+  const limiter=sound.createWaveShaper();
+  limiter.curve=Float32Array.from({length:4097},(_,k)=>{
+    const x=(k/2048-1)*4;
+    return Math.abs(x)<.69?x:Math.sign(x)*(.69+.30*Math.tanh((Math.abs(x)-.69)/.30));
+  });
+  const trim=sound.createGain();trim.gain.value=.25;
+  master.connect(trim).connect(limiter).connect(sound.destination);
+}
 async function enableAudio(){
   if(!sound){
     sound=new AudioContext({latencyHint:"interactive"});
@@ -295,14 +430,8 @@ async function enableAudio(){
     countIn=new OrbitHits.CountIn(sound,master);
     countIn.ready=countIn.ready.catch(()=>tip("开场鼓边采样加载失败，请重新启动播放器"));
     musicBus=sound.createGain();musicBus.connect(master);
-    // Transparent at ordinary levels, round off peaks during dense chords.
-    const limiter=sound.createWaveShaper();
-    limiter.curve=Float32Array.from({length:4097},(_,k)=>{
-      const x=(k/2048-1)*4;
-      return Math.abs(x)<.69?x:Math.sign(x)*(.69+.30*Math.tanh((Math.abs(x)-.69)/.30));
-    });
-    const trim=sound.createGain();trim.gain.value=.25;
-    master.connect(trim).connect(limiter).connect(sound.destination);
+    OrbitUI.analyse(sound,musicBus);
+    connectOutput(sound,master);
     percussion=new OrbitHits.Mixer(sound,sampleNames);
     adjustVolume();
   }
@@ -318,7 +447,7 @@ function selectSoundPack(){
   if(percussion?.sources){
     const switched=percussion.select(pack);
     if(switched&&playing&&playRate>0)
-      percussion.start(chart.hitScore,(sound.currentTime-origin)*playRate,origin,mode==="auto",playRate);
+      startHits((sound.currentTime-origin)*playRate);
     const sources=Object.values(percussion.sources);
     const count=sources.filter(name=>available.has(name)).length;
     $("soundSource").textContent="当前方案 · "+count+" 个 WAV"+(count<sources.length?"，"+(sources.length-count)+" 个合成音色":"");
@@ -330,11 +459,26 @@ function selectSoundPack(){
 }
 function prepareChart(data){
   const prepared=View.prepare(data);
+  prepared.beatAt=OrbitUI.beatGuide(data);
   prepared.judgeStart=data.start;
+  prepared.judgeEnd=data.duration;
   prepared.hitScore=OrbitHits.score(prepared.notes);
   // Override the default first-leg estimate after OrbitChart sets n.spin (rad/s).
   for(const n of prepared.notes)if(n.headSpin!=null)n.spin=n.headSpin;
   return prepared;
+}
+function updateDuration(){
+  if(!chart)return;
+  // A chart second is not a wall-clock second at practice speeds. Music
+  // starts at origin - audioOffset, matching syncMusic's buffer schedule.
+  const speed=Math.abs(playRate);
+  const musicEnd=audioData?audioData.duration-offset("audioOffset")*speed:0;
+  // Keep the last judgment visible even if the chart has no backing track.
+  const duration=Math.max(chart.judgeEnd,chart.combos.at(-1)+.95*speed,musicEnd);
+  if(chart.duration===duration)return;
+  chart.duration=duration;
+  View.setStart(chart,chart.start);
+  refresh=true;
 }
 function prepareBeats(){
   const first=View.firstAppearance(chart,+$("flow").value,+$("touch").value);
@@ -343,12 +487,15 @@ function prepareBeats(){
 }
 function prepareOpening(){
   const first=prepareBeats();
-  // Extend only the player clock for short intros. Music stays at chart zero.
-  const start=Math.min(chart.judgeStart,(chart.beats[0]??first)-.12*Math.abs(playRate));
+  // Earlier rails may need more preroll, but never shift the count-in or music.
+  const timing=+$("slideTiming").value;
+  const visible=timing<0?View.firstAppearance(chart,+$("flow").value,+$("touch").value,timing):first;
+  const start=Math.min(chart.judgeStart,Math.min(chart.beats[0]??first,visible)-.12*Math.abs(playRate));
   if(start!==chart.start)View.setStart(chart,start);
   return start;
 }
 async function init(r){
+  Results.hide();
   epoch++; stopSound();playing=false;state="loading";held.clear();
   audioData=reverseData=image=null;seeking=null;coverFade=null;
   for(const el of artwork)el.hidden=true;
@@ -356,10 +503,15 @@ async function init(r){
   $("beatCount").textContent=(chart.clockCount??4)+" 拍";
   if(!current){
     sampleNames=r.samples||[];
+    if(r.exportAvailable)VideoPanel.bind();
     loadSettings(r.settings||{});
-    if(chart.initial==="manual")preferred="manual";
+    $("ai").hidden=$("aiKey").hidden=$("jackOptions").hidden=!r.aiAvailable;
+    if(chart.initial==="manual"||chart.initial==="ai")preferred=chart.initial;
   }
+  playModes.ai=r.videoHands?"手元学习":"AI";
+  $("ai").title=r.videoHands?"真人手元训练的分手模型 · 实验版 (F6)":"AI · 左手蓝，右手红 (F6)";
   mode=chart.initial||preferred;
+  cacheHands(r);
   setRate(practiceRate());
   time=prepareOpening();
   $("count").textContent=chart.library.length;
@@ -370,8 +522,10 @@ async function init(r){
     return [zone,path];
   });
   totals=categories.map(c=>chart.notes.filter(n=>bucket(n)===c).length);
-  makeRows("noteCounts",categories); makeRows("handGrades",gradeNames); clearPlan();
-  document.title=chart.title+" · Orbit Lab / OrbitChart";
+  $("noteCounts").style.setProperty("--total-width",String(Math.max(...totals)).length+"ch");
+  noteRows.forEach((row,i)=>row.total.textContent=totals[i]);
+  clearPlan();
+  document.title=chart.title+" · MAIVERSE";
   $("title").textContent=chart.title;
   $("artist").textContent=chart.artist||"";
   $("wingTitle").textContent=chart.title;
@@ -392,6 +546,14 @@ async function init(r){
       return pic;
     })().catch(()=>{if(id===current)tip("曲绘加载失败");return null;}),
     NoteSkin.ready,VisualEffects.ready,
+    (async()=>{
+      // Opening a new chart resets the judge to manual. Prepare both hands
+      // during media loading so the ready frame already shows the new poses.
+      const jackStyle=$("jackStyle").value,limitMotion=$("limitMotion").checked;
+      if(mode!=="ai"||(chart.aiHands&&chart.jackStyle===jackStyle&&chart.limitMotion===limitMotion))return;
+      const packet=await send({op:"restart",mode,t:chart.judgeStart,jackStyle,limitMotion});
+      if(id===current)accept(packet,true);
+    })(),
     (async()=>{if(!chart.audio)return;
       const response=await fetch("audio?"+id);
       if(!response.ok)throw Error("音频读取失败");
@@ -401,38 +563,52 @@ async function init(r){
     })().catch(()=>{if(id===current)tip(chart.audioFormat+" 音频读取或解码失败，仍可练习",6000);})
   ]);
   if(id!==current)return;
+  updateDuration();
   if(cover){
     image=cover;
     for(const el of artwork)el.hidden=false;
     coverFade={last:clock(),elapsed:0};
   }
+  panel.style.setProperty("--sleeve-art",cover?"url("+cover.src+")":"none");
   state="ready";update();
   if(r.landing)Landing.show(r.landing);
   else Landing.hide();
   redraw();
-  if(!VisualEffects.loaded)tip("动态特效未能载入，已切换为原绘");
-  if(!NoteSkin.loaded)tip("经典皮肤未能载入，已切换为原绘");
-  else if(chart.approx.length)tip(chart.approx.length+" 条轨迹使用分区插值");
+  if(chart.approx.length)tip(chart.approx.length+" 条轨迹使用分区插值");
   if(chart.wide)panel.classList.add("wide");
   if(chart.wide)tip("按 Enter 开始播放");
 }
 async function tick(at,withInput=false) {
-  if(!chart || state==="loading")return;
+  if(!chart || state==="loading" || plan.times.length===chart.notes.length)return;
   const serial=epoch;
-  const packet={op:"tick",t:at>=chart.duration?at:Math.max(chart.judgeStart,at-judgeDelay())};
+  const packet={op:"tick",t:at>=chart.judgeEnd?chart.judgeEnd:Math.max(chart.judgeStart,at-judgeDelay())};
   if(withInput)packet.held=[...new Set(held.values())];
   const r=await send(packet);
   if(serial===epoch)accept(r);
 }
 function advancePlayback(){
-  if(playing && playRate>0 && !pending){
-    pending=true;
+  if(playing && playRate>0){
+    // A pending judge reply must not block the audio lookahead.
     percussion.schedule();
+    if(pending)return;
     const at=pos();
-    tick(at).catch(fail).finally(()=>{pending=false;});
-    if(at>=chart.duration){
-      time=chart.duration;playing=false;stopSound();clearArrow();state="end";update();
+    if(plan.times.length<chart.notes.length){
+      // Keep playing through the final reply so the last live hit can sound.
+      pending=true;
+      tick(at).catch(fail).finally(()=>{pending=false;});
+      return;
     }
+    // The song and one-shots (especially BREAK cheers) end independently.
+    // onended means the audio graph finished rendering. Wait for the output
+    // device to reach that point too, even when chart time is already clamped.
+    if(source||percussion.api.active()){
+      plan.drainedAt=null;
+      return;
+    }
+    plan.drainedAt??=sound.currentTime;
+    if(at<chart.duration||audioNow()<plan.drainedAt)return;
+    playing=false;clearArrow();time=chart.duration;state="end";update();
+    if(!plan.presented)Results.show();
   }
 }
 function releaseInputs(){
@@ -453,6 +629,7 @@ function syncBackground(){
   }
 }
 function animate(){
+  if(window.orbitRendering)return;
   requestAnimationFrame(animate);
   if(document.hidden)return;
   lastPaint=clock();
@@ -462,6 +639,7 @@ function animate(){
 function setRate(value){
   playRate=value;
   if(chart)View.setPlaybackRate(chart,Math.abs(value));
+  updateDuration();
 }
 function skip(seconds){
   const target=clampTime((state==="ready"&&seconds>0?0:pos())+seconds);
@@ -520,20 +698,64 @@ async function finishArrow(run,cancelTap=false){
 for(const id of ["volume","speed"]){
   $(id).addEventListener("pointerup",()=>$(id).blur());
 }
+function showHandPreparation(cue){
+  $("planTitle").textContent=chart.title;
+  $("planMode").textContent=playModes.ai;
+  cue.classList.toggle("longMode",playModes.ai!=="AI");
+  $("planNotes").textContent=chart.notes.length;
+  // Group the timeline into 40 columns. The light scans the score, independent of elapsed time.
+  const bins=Array(40).fill(0);
+  chart.bins.forEach((n,i)=>bins[Math.floor(i*bins.length/chart.bins.length)]+=n);
+  const peak=Math.max(1,...bins);
+  $("planBars").setAttribute("d",bins.map((n,i)=>{
+    const h=1+Math.round(9*Math.sqrt(n/peak));
+    return "M"+(5*i+2.5)+" "+(10-h)+"v"+(2*h);
+  }).join(""));
+  cue.hidden=false;
+}
 async function restart(next=mode,start=null,run=true,ready=false,manualSeek=false){
   if(state==="loading")return;
+  entryMotion.stop();
+  Results.hide();
   clearArrow();
+  const changing=mode!==next, fresh=start===null||ready||changing;
   if(start===null||ready)start=prepareOpening();
   const id=++epoch;
   playing=false;stopSound();held.clear();seeking=null;state="loading";update();
-  if(run)await enableAudio();
-  const target=manualSeek?start-judgeDelay():start;
-  const r=await send({op:manualSeek?"seek":"restart",mode:next,t:target});
+  const target=start>=chart.judgeEnd?chart.judgeEnd:manualSeek?start-judgeDelay():start;
+  const request={op:manualSeek?"seek":"restart",mode:next,t:target};
+  if(next==="ai"){
+    request.jackStyle=fresh?$("jackStyle").value:(chart.jackStyle||$("jackStyle").value);
+    request.limitMotion=fresh?$("limitMotion").checked:(chart.limitMotion??$("limitMotion").checked);
+    if(chart.aiHands&&chart.aiHitScore&&chart.jackStyle===request.jackStyle&&chart.limitMotion===request.limitMotion)request.reuseHands=true;
+  }
+  const planning=next==="ai"&&!request.reuseHands;
+  let r,audioError;
+  if(planning){
+    // The first hand plan is calculated on the local server. Keep the cue
+    // on the document clock while the song clock is stopped.
+    const cue=$("handPreparation");
+    showHandPreparation(cue);
+    $("ai").setAttribute("aria-busy","true");
+    try{
+      // Start both immediately. Keep the judge reply even if audio activation
+      // fails so the next retry uses the same plan on both sides.
+      [r,audioError]=await Promise.all([send(request),run?enableAudio().catch(e=>e):null]);
+    }finally{
+      cue.hidden=true;
+      $("ai").removeAttribute("aria-busy");
+    }
+  }else{
+    if(run)await enableAudio();
+    r=await send(request);
+  }
   if(id!==epoch)return;
-  // The judge clamps negative pre-roll to its own start. Keep the earlier
-  // player time until the audio clock catches up to the judge.
-  accept(r,true);time=manualSeek||start<chart.judgeStart?start:r.t;playing=run;
+  // The judge clamps at both ends. Keep the selected pre-roll or outro time.
+  accept(r,true);time=manualSeek||start<chart.judgeStart||start>chart.judgeEnd?start:r.t;
+  if(audioError)throw audioError;
+  playing=run;
   state=ready?"ready":playing?"playing":"paused";syncSound();update();redraw();
+  if(changing||planning)entryMotion.modeReady();
 }
 async function pause(){
   if(arrow?.active)return finishArrow(false);
@@ -551,28 +773,118 @@ async function toggle(){
 }
 async function switchFile(op,extra={}){
   if(state==="loading")return;
+  entryMotion.stop();
   await pause();
   const lastState=state;
   state="loading";update();
   let r;
   try {r=await send({op,...extra});}
   finally {state=lastState;update();}
-  if(r.cancel)return;
-  if(r.chart)return init(r);
-  if(r.reset){epoch++;accept(r,true);time=prepareOpening();state="paused";update();return toggle();}
+  if(r.cancel)return false;
+  await init(r);
+  return true;
+}
+
+// UI motion uses the document clock. Never wait for an animation before
+// starting a load, accepting a key, or advancing the playfield.
+const entryMotion=(()=>{
+  const live=new Set();
+  const enabled=()=>panel.dataset.theme==="industry"&&!reducedMotion.matches;
+  function stop(){
+    for(const animation of live)animation.cancel();
+    live.clear();
+  }
+  function play(el,id,frames,duration,delay=0){
+    const a=el.animate(frames,{id,duration,delay,fill:"backwards",easing:"cubic-bezier(.2,.78,.24,1)"});
+    live.add(a);
+    a.onfinish=a.oncancel=()=>live.delete(a);
+  }
+  function rows(list){
+    if(!enabled()||!list.clientHeight)return;
+    // The library may reopen halfway through thousands of lazy rows.
+    // Locate the first visible one, then animate just one screenful.
+    const items=list.children,view=list.getBoundingClientRect();
+    let lo=0,hi=items.length;
+    while(lo<hi){
+      const mid=(lo+hi)>>1;
+      if(items[mid].getBoundingClientRect().bottom<=view.top)lo=mid+1;
+      else hi=mid;
+    }
+    for(let j=lo;j<items.length&&items[j].getBoundingClientRect().top<view.bottom;j++){
+      play(items[j],"library-row",[{opacity:.12,translate:"-12px 0"},{opacity:1,translate:"0 0"}],
+           225,Math.min(9,j-lo)*17);
+    }
+  }
+  function stage(from){
+    if(!enabled()||state!=="ready"||Landing.visible())return;
+    // A hidden stage has no measurements until its first resize callback.
+    // Resolve the destination now to avoid a one-frame jump on home entry.
+    layoutStage($("stage").getBoundingClientRect());
+    const wing=!$("wing").hidden;
+    const jacket=wing?document.querySelector(".wingCover"):$("cover");
+    const to=jacket.getBoundingClientRect();
+    if(image&&from?.width&&to.width){
+      if(coverFade)coverFade.shared=true;
+      setCoverOpacity(coverFade?0:1);
+      const dx=from.left-to.left,dy=from.top-to.top,ratio=from.width/to.width;
+      play(jacket,"song-jacket",[
+        {transformOrigin:"0 0",transform:`translate(${dx}px,${dy}px) scale(${ratio})`},
+        {transformOrigin:"0 0",transform:"translate(0,0) scale(1)"}
+      ],360);
+    }
+    const labels=wing?[$("wingTitle"),$("wingArtist"),$("wingLevel")]:[document.querySelector(".metadata")];
+    labels.forEach((el,i)=>play(el,"song-label",[{opacity:0,translate:"0 7px"},{opacity:1,translate:"0 0"}],230,55+30*i));
+    play(document.querySelector(".stageScore"),"score-entry",
+         [{opacity:.1,translate:"14px 0"},{opacity:1,translate:"0 0"}],260,45);
+  }
+  function modeReady(){
+    if(!enabled())return;
+    play($("stageState"),"mode-state",[{opacity:.2,translate:"-9px 0"},{opacity:1,translate:"0 0"}],210);
+    if(mode==="ai"){
+      [...$("handLegend").children].forEach((hand,i)=>play(hand,"mode-hand",
+        [{opacity:0,translate:"0 8px"},{opacity:1,translate:"0 0"}],245,35+45*i));
+    }
+  }
+  reducedMotion.addEventListener("change",stop);
+  window.addEventListener("resize",stop);
+  return {enabled,stop,rows,stage,modeReady};
+})();
+
+async function selectSong(tile,op,options){
+  if(state==="loading")return;
+  const dialog=tile.closest("dialog");
+  if(panel.dataset.theme!=="industry"){
+    dialog?.close();
+    return switchFile(op,options);
+  }
+  let from=tile.querySelector(".quickArt,.songJacket")?.getBoundingClientRect();
+  const finish=OrbitUI.arrive(tile,options);
+  tile.classList.add("launching");
+  if(dialog)dialog.inert=true;
+  try{
+    await switchFile(op,options);
+  }finally{
+    from=finish()||from;
+    tile.classList.remove("launching");
+    if(dialog){
+      dialog.inert=false;
+      dialog.close();
+    }
+  }
+  entryMotion.stage(from);
 }
 function pressed(id,z){
   if(mode!=="manual"||!["playing","paused"].includes(state))return;
   if(z===held.get(id))return;
   if(z)held.set(id,z);else held.delete(id);
+  refresh=true;
   tick(pos(),true).catch(fail);
 }
 function locate(evt){
-  const b=ring.getBoundingClientRect(),r=240*Math.min((b.height-8)/550,(b.width-12)/550);
+  const b=ring.getBoundingClientRect(),r=240*View.fieldScale(b.width,b.height);
   const x=(evt.clientX-b.left-b.width/2)/r,y=(evt.clientY-b.top-b.height/2)/r;
   const d=Math.hypot(x,y),u=(Math.atan2(x,-y)*4/Math.PI+8)%8;
-  if(d>1.145)return;
-  if(d>1)return "K"+(Math.floor(u)+1);
+  if(d>1)return View.outerKey(x,y);
   for(const [zone,path] of sensors)if(hitTest.isPointInPath(path,x,y))return zone;
   if(d<=.215)return "C";
   if(d>.47&&Math.abs(u-Math.round(u))<Math.min(.24,(d-.47)*1.35))return (d>=.782?"D":"E")+(Math.round(u)%8+1);
@@ -589,9 +901,9 @@ function action(id,fn){
   $(id).onclick=()=>{ $(id).blur();Promise.resolve().then(fn).catch(fail); };
 }
 async function selectMode(next){
-  if(mode===next||state==="loading")return;
-  preferred=next;
+  if(mode===next||state==="loading"||$(next).hidden)return;
   await restart(next,null,playing,!playing);
+  preferred=next;
 }
 async function changeTrack(step){
   if(state==="loading")return;
@@ -607,16 +919,7 @@ action("stop",()=>restart(mode,null,false,true));
 action("home",()=>restart());
 action("prev",()=>changeTrack(-1));
 action("next",()=>changeTrack(1));
-for(const id of ["auto","manual"])action(id,()=>selectMode(id));
-action("open",()=>switchFile("open"));
-action("replay",()=>switchFile("replay"));
-action("save",async()=>{const r=await send({op:"save"});tip("已保存至 replays / "+r.saved);});
-function menu(open){
-  $("menu").hidden=!open;
-  $("replays").setAttribute("aria-expanded",String(open));
-}
-$("replays").onclick=()=>menu($("menu").hidden);
-document.addEventListener("click",e=>{if(!e.target.closest("#replays"))menu(false);});
+for(const id of Object.keys(playModes))action(id,()=>selectMode(id));
 action("mute",()=>{
   muted=!muted;adjustVolume();saveSettings();
 });
@@ -627,6 +930,10 @@ action("expand",async()=>{
 });
 const songPicker=createSongPicker();
 action("library",songPicker.open);
+action("resultLibrary",songPicker.open);
+action("resultRetry",()=>restart());
+action("resultClose",Results.dismiss);
+action("resultOpen",Results.show);
 $("difficulty").onchange=()=>{$("difficulty").blur();switchFile("song",{id:chart.song,level:$("difficulty").value}).catch(fail);};
 const track=$("density");
 function dragTime(e){
@@ -649,7 +956,7 @@ track.onpointerup=e=>{
 };
 track.onlostpointercapture=()=>{seeking=null;refresh=true;};
 track.onkeydown=e=>{
-  if(!["ArrowLeft","ArrowRight"].includes(e.code)||mode!=="replay")return;
+  if(!["ArrowLeft","ArrowRight"].includes(e.code)||mode!=="replay"&&mode!=="ai")return;
   e.stopPropagation();e.preventDefault();
   restart(mode,Math.max(chart.start,Math.min(chart.duration,pos()+(e.code==="ArrowLeft"?-5:5))),playing).catch(fail);
 };
@@ -662,21 +969,60 @@ function configure(){
   if(!arrow?.active&&playRate!==speed)changePracticeRate(speed);
   if(chart&&state==="ready")time=prepareOpening();
   $("flowValue").textContent=+$("flow").value>10?"SONIC":(+$("flow").value).toFixed(2);
+  const timing=+$("slideTiming").value;
+  const timingText=(timing>0?"+":"")+timing.toFixed(1)+" 拍";
+  $("slideTimingValue").textContent=timingText;
+  $("slideTiming").setAttribute("aria-valuetext",timingText);
   $("brightnessValue").textContent=$("brightness").value+"%";
-  $("mixLevel").textContent=$("noteVolumeValue").textContent=$("noteVolume").value+"%";
+  const layer=$("hitLayer");
+  $("noteVolumeValue").textContent=$("noteVolume").value+"%";
+  $("mixLevel").textContent=(layer.value==="all"?"":layer.selectedOptions[0].text+" · ")+$("noteVolumeValue").textContent;
+  const judge=channels.judge;
+  $("layerHint").textContent=layer.value==="answer"
+    ?"只按原谱节奏发声，漏打也会响。此时不播放滑行音和击打反馈。"
+    :layer.value==="judge"
+      ?"只播放实际命中的反馈。"+(!judge.enabled?"下方的 TAP / HOLD 判定音已关闭。":
+        !judge.volume?"下方的 TAP / HOLD 判定音量为 0%。":"漏打时不响，不播放正解音和滑行音。")
+      :"正解音按原谱响，判定音跟着实际击打响。下方分项开关和音量始终生效。";
   if(!coverFade)setCoverOpacity(1);
   $("labels").disabled=!$("zones").checked;
   $("keyGuide").hidden=!$("keys").checked;
   $("achievementLabel").hidden=$("achievementValue").hidden=!$("showRate").checked;
-  for(const id of ["flow","brightness","volume","noteVolume","speed"]){
+  if(panel.dataset.theme!==$("uiTheme").value){
+    entryMotion.stop();
+    panel.dataset.theme=$("uiTheme").value;
+    if(plan){
+      OrbitUI.timing(plan.timing);
+      if(!$("trackResults").hidden)OrbitUI.finish();
+    }
+  }
+  for(const id of ["flow","slideTiming","brightness","volume","noteVolume","speed"]){
     const slider=$(id);
     const p=(slider.value-slider.min)/(slider.max-slider.min);
     slider.style.setProperty("--pct",(p*100)+"%");
   }
+  Kinetic.configure();
   selectSoundPack();adjustVolume();refresh=true;
 }
-const defaults={speed:1,flow:8,touch:7.5,size:1,brightness:15,volume:80,noteVolume:100,audioOffset:0,judgeOffset:0,center:"combo",showRate:true,judgeText:false,labels:false,zones:false,rotate:true,keys:false,sfx:true,countIn:true};
-const textual=new Set(["center"]);
+const defaults={speed:1,flow:8,touch:7.5,slideTiming:0.1,size:1,brightness:15,volume:80,noteVolume:100,audioOffset:0,judgeOffset:0,center:"combo",showRate:true,judgeText:false,labels:false,zones:false,rotate:true,keys:false,sfx:true,countIn:true};
+defaults.jackStyle="auto";
+defaults.limitMotion=true;
+defaults.handTrails=false;
+defaults.uiTheme="industry";
+defaults.noteSkin="maiverse";
+NoteSkin.ready.then(()=>{
+  const option=$("noteSkin").querySelector('[value="classic"]');
+  if(NoteSkin.loaded){
+    option.disabled=false;
+    option.textContent="经典";
+  }else if($("noteSkin").value==="classic"){
+    $("noteSkin").value=defaults.noteSkin;
+    refresh=true;
+  }
+});
+defaults.visualFX=true;
+defaults.hitLayer="all";
+const textual=new Set(["center","jackStyle","uiTheme","noteSkin","hitLayer"]);
 const channels={};
 const channelNames={
   tap:"TAP 正解音",hold:"HOLD 正解音",judge:"TAP / HOLD 判定音",ex:"EX",
@@ -696,7 +1042,7 @@ function restore(values){
     if(typeof value==="boolean")el.checked=values[id]??value;
     else{
       el.value=values[id]??value;
-      if(el.value==="")el.value=value;
+      if(el.value==="" || (id==="noteSkin" && !document.documentElement.hasAttribute("data-classic")))el.value=value;
     }
   }
   configure();
@@ -773,7 +1119,7 @@ for(const id of Object.keys(defaults)){
   el.onchange=()=>{
     if(el.type==="number"){
       el.value=Math.round(offset(id)*1000);
-      if(id==="audioOffset")syncMusic();
+      if(id==="audioOffset"){updateDuration();syncMusic();}
     }
     saveSettings();
   };
@@ -851,7 +1197,7 @@ prefs.onclick=e=>{
 prefs.oncancel=e=>{e.preventDefault();closeSettings();};
 action("done",closeSettings);
 action("closePrefs",async()=>{await saveSettings();prefs.close();});
-action("defaults",()=>{resetAll=true;restore(defaults);syncMusic();saveSettings();prefs.querySelector(".prefBody").scrollTop=0;});
+action("defaults",()=>{resetAll=true;restore(defaults);updateDuration();syncMusic();saveSettings();prefs.querySelector(".prefBody").scrollTop=0;});
 function keyzone(e){
   if(e.code==="Space")return "C";
   const rows=["JKL;ASDF","UIOPQWER","12345678"];
@@ -862,7 +1208,7 @@ function keyzone(e){
   }
 }
 document.onkeydown=e=>{
-  if(prefs.open||$("picker").open)return;
+  if(prefs.open||$("picker").open||$("videoDialog").open)return;
   if(Landing.visible()){
     if(e.ctrlKey&&e.code==="KeyF"||e.code==="Enter"&&e.target.tagName!=="BUTTON"){
       e.preventDefault();if(!e.repeat)$("startLibrary").click();
@@ -871,19 +1217,30 @@ document.onkeydown=e=>{
     }
     return;
   }
+  if(e.ctrlKey&&e.code==="KeyE"&&!$("videoOpen").hidden){
+    e.preventDefault();if(!e.repeat)$("videoOpen").click();return;
+  }
   if(e.ctrlKey&&e.code==="KeyF"){e.preventDefault();$("library").click();return;}
   if(e.ctrlKey||e.metaKey||e.altKey)return;
   const k=e.code;
-  if(k==="Escape"&&!$("menu").hidden){menu(false);return;}
+  if((k==="BracketLeft"||k==="BracketRight")&&!$("videoOpen").hidden){
+    e.preventDefault();if(!e.repeat)VideoPanel.mark(k==="BracketLeft");return;
+  }
+  if(!$("trackResults").hidden){
+    if(k==="Escape"){e.preventDefault();Results.dismiss();return;}
+    if(k==="Tab"||(["Enter","Space"].includes(k)&&e.target.tagName==="BUTTON"))return;
+  }
   if((e.target===$("volume")||e.target===$("speed"))&&["ArrowLeft","ArrowRight","Home","End"].includes(k))return;
   if(e.target.tagName==="SELECT"&&["Enter","Space","ArrowUp","ArrowDown"].includes(k))return;
-  const shortcuts={Enter:"play",Tab:mode==="auto"?"manual":"auto",KeyM:"mute",F1:"keys",F2:"open",F3:"replay",F4:"save",Home:"home",F11:"expand"};
+  const shortcuts={Enter:"play",Tab:mode==="auto"?"manual":"auto",KeyM:"mute",F1:"keys",F2:"open",Home:"home",F11:"expand"};
+  if(!$("ai").hidden)shortcuts.F6="ai";
   if(k==="Escape"&&panel.classList.contains("wide")){panel.classList.remove("wide");return;}
   if(!chart||state==="loading")return;
-  if(mode==="auto"&&["Space","ArrowLeft","ArrowRight"].includes(k)){
+  if((mode==="auto"||mode==="ai")&&["Space","ArrowLeft","ArrowRight"].includes(k)){
     e.preventDefault();
     if(e.repeat)return;
     if(k==="Space")$("play").click();
+    else if(mode==="ai")skip(k==="ArrowLeft"?-5:5).catch(fail);
     else beginArrow(k);
     return;
   }
@@ -917,16 +1274,18 @@ document.addEventListener("visibilitychange",()=>{
   advancePlayback();
   refresh=true;
 });
-new ResizeObserver(([entry])=>{
-  const {width,height}=entry.contentRect;
+function layoutStage({width,height}){
   const wide=width>=1000 && height>=415 && width-height>=440;
   panel.classList.toggle("spacious",wide);
+  panel.classList.toggle("tallStage",width>0&&width<=710&&height-width>=188);
+  if(wide&&plan)OrbitUI.timing(plan.timing);
   panel.style.setProperty("--rail",Math.max(0,(width-height)/2)+"px");
   $("wing").hidden=!wide||$("keys").checked;
   refresh=true;
-}).observe($("stage"));
+}
+new ResizeObserver(([entry])=>layoutStage(entry.contentRect)).observe($("stage"));
 new ResizeObserver(()=>refresh=true).observe(ring);
 new ResizeObserver(()=>refresh=true).observe(track);
 document.addEventListener("fullscreenchange",()=>{refresh=true;});
-Landing.bind();restore(defaults);update();animate();
+Landing.bind();OrbitUI.bind();Kinetic.bind();restore(defaults);update();animate();
 

@@ -50,7 +50,7 @@
     }
   },true);
   document.addEventListener("keydown",e=>{
-    if(panel.classList.contains("locked")||["F1","F2","F3","F4"].includes(e.code)){
+    if(panel.classList.contains("locked")||["F1","F2"].includes(e.code)){
       e.stopImmediatePropagation();e.preventDefault();
     }
   },true);

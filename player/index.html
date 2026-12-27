@@ -2,27 +2,40 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>Orbit Lab · OrbitChart 播放器</title>
+<title>MAIVERSE · 谱面播放器</title>
+<link rel="icon" type="image/svg+xml" href="maiverse.svg">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preload" href="fonts/outfit-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="client.css">
 <link rel="stylesheet" href="landing.css">
+<link rel="stylesheet" href="score.css">
+<link rel="stylesheet" href="industry.css">
+<link rel="stylesheet" href="identity.css">
+<link rel="stylesheet" href="mode-entry.css">
+<link rel="stylesheet" href="export.css">
+<link rel="stylesheet" href="kinetic.css">
 <script defer src="approach.js"></script>
 <script defer src="touch.js"></script>
 <script defer src="sensors.js"></script>
 <script defer src="hands.js"></script>
 <script defer src="effects.js"></script>
 <script defer src="skin.js"></script>
+<script defer src="maiverse.js"></script>
 <script defer src="render.js"></script>
 <script defer src="hitsounds.js"></script>
 <script defer src="hits.js"></script>
 <script defer src="library.js"></script>
 <script defer src="landing.js"></script>
+<script defer src="identity.js"></script>
+<script defer src="kinetic.js"></script>
+<script defer src="export.js"></script>
 <script defer src="client.js"></script>
 </head>
 <body>
-<article class="preview card" id="previewCard" data-starting>
- <section id="landing" aria-label="Orbit Lab 首页" hidden>
+<article class="preview card" id="previewCard" data-theme="industry" data-starting>
+ <div id="bootMark" class="industrial" aria-hidden="true"><div class="bootRotor"></div><b>MAIVERSE</b><i></i></div>
+ <section id="landing" aria-label="MAIVERSE 首页" hidden>
   <div id="solarArt" aria-hidden="true"></div>
   <div class="startShell">
    <header class="startHead">
@@ -31,17 +44,47 @@
      <span>本地曲库</span><strong id="localCount"></strong>
     </div>
     <div class="startTools">
+     <div class="homeClock industrial" aria-hidden="true"><i></i><time id="localTime"></time></div>
      <button id="startSettings">设置</button>
      <button id="startExpand" aria-label="全屏" title="全屏 (F11)"></button>
     </div>
    </header>
    <div class="startHero">
-    <div class="eyebrow"><svg viewBox="0 0 36 24"><path d="M2 10v4m5-8v12m5-16v20m5-16v12m5-9v6m5-10v14m5-10v6"/></svg>RHYTHM PLAYER</div>
-    <h1>Orbit <em>Lab</em></h1>
+    <div id="mapField" class="industrial" aria-hidden="true"></div>
+    <div id="terrain" aria-hidden="true"><canvas id="ranges"></canvas><canvas id="drift"></canvas></div>
+    <div id="homeSleeve" aria-hidden="true">
+     <div class="homePrint"><img alt=""><img alt=""></div>
+     <div class="homeCaption"><span id="homeRating"></span><strong id="homeTitle"></strong></div>
+    </div>
+    <div id="instrument" aria-hidden="true"></div>
+    <div class="eyebrow"><svg viewBox="0 0 36 24"><path d="M2 10v4m5-8v12m5-16v20m5-16v12m5-9v6m5-10v14m5-10v6"/></svg>MAIMAI CHART PLAYER</div>
+    <h1 aria-label="MAIVERSE">
+     <span>MAI<em>VERSE</em></span>
+     <!-- Outfit 675, tracking -0.02em. Preserve the wordmark even before fonts load.
+          Copyright 2021 The Outfit Project Authors · SIL OFL 1.1 · fonts/outfit-OFL.txt -->
+     <svg class="industrial wordmark" viewBox="0 0 4832 960" aria-hidden="true">
+      <rect x="1772" y="796" width="3100" height="190" fill="var(--accent)"/>
+      <path d="M69 843V138H177L457 577H400L679 138H787V843H636V395L663 402L478 693H378L193 402L220 395V843Z"/>
+      <path d="M852 843 1133 138H1267L1545 843H1384L1171 259H1226L1010 843ZM1009 715V590H1392V715Z"/>
+      <path d="M1602 843V138H1754V843Z"/>
+      <path d="M2092 843 1819 138H1982L2190 708H2124L2336 138H2496L2220 843Z"/>
+      <path d="M2562 843V138H2714V843ZM2677 843V711H3064V843ZM2677 547V419H3029V547ZM2677 269V138H3059V269Z"/>
+      <path d="M3268 552V438H3420Q3468 438 3494 414Q3520 389 3520 347Q3520 308 3494 283Q3469 257 3421 257H3268V138H3438Q3507 138 3560 164Q3612 191 3642 238Q3671 284 3671 345Q3671 407 3642 454Q3612 500 3559 526Q3505 552 3433 552ZM3153 843V138H3305V843ZM3537 843 3314 539 3453 500 3717 843Z"/>
+      <path d="M3961 854Q3874 854 3812 825Q3750 797 3699 739L3798 640Q3831 680 3872 702Q3914 724 3970 724Q4021 724 4049 705Q4078 686 4078 652Q4078 623 4060 604Q4042 586 4012 573Q3983 559 3947 548Q3912 536 3877 520Q3841 505 3812 482Q3782 459 3764 423Q3746 387 3746 334Q3746 269 3778 222Q3810 176 3865 151Q3920 127 3992 127Q4066 127 4126 153Q4187 180 4226 224L4127 322Q4096 289 4063 273Q4030 257 3989 257Q3947 257 3922 273Q3897 289 3897 320Q3897 347 3915 364Q3933 380 3963 393Q3992 405 4028 417Q4063 429 4098 445Q4134 461 4163 485Q4193 509 4211 547Q4229 584 4229 639Q4229 740 4157 797Q4086 854 3961 854Z"/>
+      <path d="M4310 843V138H4462V843ZM4425 843V711H4812V843ZM4425 547V419H4777V547ZM4425 269V138H4807V269Z"/>
+     </svg>
+    </h1>
     <div class="startActions">
-     <button id="startLibrary"><svg viewBox="0 0 24 24"><path d="M3 5h17M3 10h11M3 15h7M19 18v-7l3-1"/><ellipse cx="16" cy="18" rx="3" ry="2.5"/></svg>进入曲库<svg viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+     <button id="startLibrary"><svg viewBox="0 0 24 24"><path d="M3 5h17M3 10h11M3 15h7M19 18v-7l3-1"/><ellipse cx="16" cy="18" rx="3" ry="2.5"/></svg>进入曲库<svg viewBox="0 0 24 24" aria-hidden="true">
+       <path class="enterArrow" d="M4 12h16m-6-6 6 6-6 6"/>
+       <g class="enterSlide">
+        <path d="M-11 3h6l6 9-6 9h-6l6-9Zm11 0h6l6 9-6 9H0l6-9ZM11 3h6l6 9-6 9h-6l6-9Z" stroke="none" fill="currentColor"/>
+        <g><path d="M-24 3l2.7 6.1 6.7.3-5.3 4.4 1.4 6.2-5.5-3.4-5.5 3.4 1.4-6.2-5.3-4.4 6.7-.3Z" stroke-linejoin="miter"/></g>
+       </g>
+      </svg></button>
      <button id="startImport">导入谱面</button>
     </div>
+    <div class="homeCue industrial" aria-hidden="true"><i></i><kbd>Ctrl F</kbd>搜索曲库<b></b><kbd>F2</kbd>导入谱面</div>
    </div>
    <section class="quick">
     <div class="quickTitle">
@@ -62,48 +105,246 @@
  </section>
  <header id="top">
   <div class="leftTools">
-   <button class="brand" id="toStart" title="返回首页" aria-label="返回首页"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="11"/><ellipse cx="16" cy="16" rx="16" ry="5.6" transform="rotate(-36 16 16)"/><circle cx="16" cy="16" r="3" fill="currentColor" stroke="none"/></svg><span>Orbit Lab</span></button>
-   <button id="open" title="导入谱面 (F2)" aria-label="导入谱面"><svg viewBox="0 0 24 24"><path d="M3 8V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v2M3 20h16l3-9H5l-2 9V8"/></svg><span>导入谱面</span></button>
-   <div class="menuWrap">
-    <button id="replays" aria-expanded="false" aria-controls="menu" title="回放" aria-label="回放"><svg viewBox="0 0 24 24"><path d="M3 4v5h5M3.6 9a9 9 0 1 1 0 6M12 7v5l3 2"/></svg><span>回放</span><svg viewBox="0 0 24 24" class="chev"><path d="m6 9 6 6 6-6"/></svg></button>
-    <div id="menu" hidden><button id="replay">打开回放<kbd>F3</kbd></button><button id="save">保存回放<kbd>F4</kbd></button></div>
-   </div>
+   <button class="brand" id="toStart" title="返回首页" aria-label="返回首页"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="11"/><ellipse cx="16" cy="16" rx="16" ry="5.6" transform="rotate(-36 16 16)"/><circle cx="16" cy="16" r="3" fill="currentColor" stroke="none"/></svg><span>MAIVERSE</span></button>
   </div>
   <div id="modes" role="group" aria-label="游玩模式">
    <button id="auto" aria-pressed="true" title="自动演示 (Tab)"><svg viewBox="0 0 24 24"><path d="M12 2v4M7 6h10a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3ZM2 12v3m20-3v3M9 12v2m6-2v2"/></svg>自动</button>
    <button id="manual" aria-pressed="false" title="手动游玩 (Tab)"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M6 12h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M9 15h6"/></svg>手动</button>
+   <button id="ai" aria-pressed="false" aria-keyshortcuts="F6" title="AI · 左手蓝，右手红 (F6)" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a9 9 0 0 1 13-4M7 19a9 9 0 0 0 13-4"/><circle cx="6" cy="14" r="3.5"/><circle cx="18" cy="10" r="3.5"/></svg>AI</button>
    <span id="replayMode" hidden>回放中</span>
   </div>
   <div class="rightTools">
+   <button id="videoOpen" hidden aria-haspopup="dialog" aria-label="导出视频" aria-keyshortcuts="Control+E" title="导出视频 (Ctrl+E) · [ 标记起点 · ] 标记终点"><svg viewBox="0 0 24 24"><path d="M13 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6M15 9l6-6m-5 0h5v5"/><path class="vPlay" d="M9 9l5 3-5 3z"/></svg><span>导出视频</span></button>
    <button id="settings" title="设置" aria-label="设置"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.4"/><path d="m10 2-.6 2.5-2 .9L5 4.3 2.9 8l1.9 1.7v4.6L2.9 16 5 19.7l2.4-1.1 2 .9L10 22h4l.6-2.5 2-.9 2.4 1.1 2.1-3.7-1.9-1.7V9.7L21.1 8 19 4.3l-2.4 1.1-2-.9L14 2Z"/></svg><span>设置</span></button>
    <button id="expand" title="全屏 (F11)" aria-label="全屏"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
   </div>
  </header>
  <div class="fieldLayout">
+  <div id="handPreparation" role="status" aria-atomic="true" hidden>
+   <div class="planPrint" aria-hidden="true"></div>
+   <div class="planLayout">
+    <div class="planCopy">
+     <div class="planTrack">
+      <svg viewBox="0 0 36 24" aria-hidden="true"><path d="M2 10v4m5-8v12m5-16v20m5-16v12m5-9v6m5-10v14m5-10v6"/></svg>
+      <span id="planTitle"></span>
+     </div>
+     <div class="planHeading">
+      <strong id="planMode">AI</strong>
+      <svg viewBox="0 0 74 34" aria-hidden="true"><path d="M0 0H13L25 17 13 34H0L12 17Z"/><path d="M24 0H37L49 17 37 34H24L36 17Z"/><path d="M48 0H61L73 17 61 34H48L60 17Z"/></svg>
+     </div>
+     <div class="planStatus">正在规划双手动作</div>
+     <div class="planMeter">
+      <svg viewBox="0 0 200 20" preserveAspectRatio="none" aria-hidden="true">
+       <clipPath id="planSweep"><rect width="64" height="20"/></clipPath>
+       <defs><path id="planBars"/></defs>
+       <use href="#planBars" stroke="#656965"/>
+       <use href="#planBars" clip-path="url(#planSweep)"/>
+      </svg>
+      <span><b id="planNotes"></b> NOTES</span>
+     </div>
+    </div>
+    <svg class="planDeck" viewBox="-262 -262 524 524" aria-hidden="true">
+     <defs>
+      <g id="planKey">
+       <path d="M-77-198A213 213 0 0 1 77-198L65-167A179 179 0 0 0-65-167Z" stroke="#0e1010" stroke-width="3"/>
+       <path d="M-68-196A208 208 0 0 1 68-196" stroke="currentColor" stroke-opacity=".38" fill="none"/>
+       <path d="M-13-191h26m-20 4H7" stroke="currentColor" stroke-width="2"/>
+       <circle cx="-57" cy="-187" r="3" fill="#141617"/><circle cx="57" cy="-187" r="3" fill="#141617"/>
+      </g>
+      <g id="planGlove" stroke="#101213" stroke-linejoin="round">
+       <path stroke-width="5" d="M-45 123C-46 110-63 103-66 81L-72 40C-73 28-59 26-56 36L-51 56-56 19C-57 6-41 5-39 16L-34 50-37 6C-38-8-20-9-19 4L-15 48-11 0C-10-14 10-13 10 1L7 66 29 47C40 37 52 51 43 61L16 96Q1 109 1 123Z"/>
+       <path d="M-46 129H2V142H-46Z" stroke-width="4"/>
+       <path d="M-53 66l11 5m-10-13 9 5M1 68l-11 7" stroke-width="3" fill="none"/>
+       <circle cx="-24" cy="89" r="19" fill="#171919" stroke="none"/>
+       <circle r="5.5" fill="#171919" stroke="none"/>
+      </g>
+      <g id="planTarget" fill="none" stroke="currentColor">
+       <circle r="24" stroke-width="6"/>
+       <circle r="33" stroke-width="1.4"/>
+       <path d="M-44 0h6m76 0h6M0-44v6m0 76v6" stroke-width="3"/>
+      </g>
+     </defs>
+     <g fill="none">
+      <circle r="248" fill="#161818" stroke="#707470"/>
+      <circle r="237" pathLength="192" stroke="currentColor" stroke-dasharray=".13 .87" stroke-width="9" opacity=".65"/>
+      <circle r="237" pathLength="32" stroke="currentColor" stroke-dasharray=".06 .94" stroke-width="18"/>
+      <circle r="226" stroke="currentColor" opacity=".5"/>
+      <circle class="planIndex" r="226" pathLength="100" stroke="var(--accent)" stroke-width="5" stroke-dasharray="11 1 2 36"/>
+     </g>
+     <circle r="219" fill="#101213" stroke="#535856" stroke-width="2"/>
+     <g fill="#303434">
+      <use href="#planKey" transform="rotate(67.5)"/><use href="#planKey" transform="rotate(112.5)"/>
+      <use href="#planKey" transform="rotate(157.5)"/><use href="#planKey" transform="rotate(202.5)"/>
+      <use href="#planKey" transform="rotate(247.5)"/><use href="#planKey" transform="rotate(337.5)"/>
+      <use class="planPress" href="#planKey" transform="rotate(292.5)"/>
+      <use class="planPress planRight" href="#planKey" transform="rotate(22.5)"/>
+     </g>
+     <g fill="none" stroke="#565a58">
+      <circle r="167" stroke-width="2"/><circle r="159" pathLength="8" stroke-dasharray=".985 .015"/>
+      <circle r="124" stroke-width="47" stroke-dasharray="1 4" opacity=".38"/>
+      <circle r="81" stroke-width="11" stroke-dasharray="1 3" opacity=".55"/>
+      <circle r="94"/><circle r="65" fill="#272a29"/>
+     </g>
+     <g transform="rotate(-30)" stroke="#a1a49e" stroke-width="5" fill="none">
+      <circle r="38"/><ellipse rx="59" ry="15"/><circle r="7" fill="#a1a49e"/>
+     </g>
+     <g transform="translate(-149 -62)">
+      <use href="#planTarget"/>
+      <circle class="planPulse" r="27"/>
+      <g class="planArm">
+       <g transform="rotate(4)"><use href="#planGlove"/><path fill="#fafaf4" d="M-30 80h5v14h8v4h-13Z"/></g>
+      </g>
+     </g>
+     <g transform="translate(62 -149)" color="var(--accent)">
+      <use href="#planTarget"/>
+      <circle class="planPulse planRight" r="27"/>
+      <g class="planArm planRight">
+       <g transform="rotate(-17)"><use href="#planGlove" transform="scale(-1 1)"/><path fill-rule="evenodd" d="M17 80h8q7 0 7 6 0 4-4 5l5 7h-6l-4-6h-1v6h-5Zm5 4v5h3q2 0 2-2.5t-2-2.5Z"/></g>
+      </g>
+     </g>
+    </svg>
+   </div>
+  </div>
   <div id="stage" tabindex="-1">
    <img id="ambient" hidden alt="">
+   <div class="industrial stageTrim" aria-hidden="true">
+    <div id="stagePrint"></div><i class="caliper"></i><i class="caliper"></i>
+    <div class="bezel"></div>
+   </div>
    <div id="wing" hidden>
+    <div class="wingCaption" aria-hidden="true">TRACK<span id="beatIndex"></span></div>
+    <div class="sleeveStage"><i class="pressing industrial" aria-hidden="true"></i>
     <div class="wingCover"><img id="wingArt" alt="" hidden><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="11"/><ellipse cx="16" cy="16" rx="16" ry="5.6" transform="rotate(-36 16 16)"/></svg></div>
+    </div>
     <strong id="wingTitle"></strong><div id="wingArtist"></div>
     <div id="wingLevel"></div>
+    <canvas id="deckMeter" class="industrial" width="540" height="68" aria-hidden="true"></canvas>
     <progress id="wingProgress" max="1" value="0"></progress>
     <div class="wingMeta"><time id="wingTime"></time><span id="wingBpm"></span></div>
    </div>
    <canvas id="ring" aria-label="圆盘播放区"></canvas>
-   <div id="stageInfo"><span id="stageState">正在连接</span><span id="mode">自动</span><span><b id="bpm"></b> BPM</span></div>
-   <div id="keyGuide" hidden>外键　1 2 3 4 5 6 7 8<br>A　J K L ; A S D F<br>B　U I O P Q W E R<br>C　空格<br>D / E　Shift + A / B 排<br>重来　Home<br>单帧　.<br>切换模式　Tab<br>开关声音　M<br>调整流速　− / +<br>退出全屏　Esc</div>
+   <div id="stageInfo">
+    <span id="stageState">正在连接</span><span id="mode">自动</span>
+    <span id="handLegend" hidden><span><b>L</b> 左手</span><span><b>R</b> 右手</span></span>
+    <button id="resultOpen" hidden>查看成绩</button>
+    <span><b id="bpm"></b> BPM</span>
+   </div>
+   <div id="keyGuide" hidden>外键　1 2 3 4 5 6 7 8<br>A　J K L ; A S D F<br>B　U I O P Q W E R<br>C　空格<br>D / E　Shift + A / B 排<br>重来　Home<br>单帧　.<br>切换模式　Tab<br><span id="aiKey" hidden>AI　F6<br></span>开关声音　M<br>调整流速　− / +<br>退出全屏　Esc</div>
   </div>
-  <aside class="stageScore">
-   <span id="achievementLabel">达成率</span><output id="achievementValue">0.0000%</output>
-   <dl id="noteCounts"></dl><dl id="handGrades"></dl><output id="delta"></output>
+  <aside class="stageScore" aria-label="实时成绩">
+   <div class="scoreHead"><span id="achievementLabel">达成率</span><output id="delta" aria-label="最近一次判定偏差"></output></div>
+   <output id="achievementValue" aria-label="达成率"><span id="rateNumber">0.0000</span><small>%</small></output>
+   <dl id="noteCounts" aria-label="各类音符已判定数和总数">
+    <div><dt><svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.7" stroke-width="2.6"/></svg>TAP</dt><dd></dd></div>
+    <div><dt><svg aria-hidden="true" viewBox="0 0 20 20"><rect x="5.5" y=".9" width="9" height="18.2" rx="4.5" transform="rotate(40 10 10)"/></svg>HOLD</dt><dd></dd></div>
+    <div><dt><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m6 4 4 3 4-3M6 16l4-3 4 3M4 6l3 4-3 4m12-8-3 4 3 4"/></svg>TOUCH</dt><dd></dd></div>
+    <div><dt><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m2 4 6 6-6 6m9-12 6 6-6 6" stroke-width="3"/></svg>SLIDE</dt><dd></dd></div>
+    <div id="breakRow" tabindex="0" aria-describedby="breakDetail"><dt aria-label="BREAK 绝赞"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m10 1 2.6 4.5 5.1.1-2.5 4.4 2.5 4.4-5.1.1L10 19l-2.6-4.5-5.1-.1L4.8 10 2.3 5.6l5.1-.1Z"/></svg>BREAK</dt><dd></dd>
+     <dd class="breakDetail" id="breakDetail" role="tooltip"><span>CRITICAL PERFECT <b id="breakCritical" aria-label="绝赞 CRITICAL PERFECT">0</b></span><span>PERFECT <b id="breakPerfect" aria-label="绝赞 PERFECT">0</b></span></dd>
+    </div>
+   </dl>
+   <dl id="handGrades" aria-label="全谱判定，含绝赞"></dl>
+   <div id="recentTiming" class="industrial" aria-label="最近 24 次判定偏差，左右各 100 毫秒">
+    <canvas id="hitStrip" width="600" height="48"></canvas><span>FAST</span><b>0 ms</b><span>LATE</span>
+   </div>
   </aside>
   <div id="scanHint" hidden></div>
+  <section id="trackResults" hidden aria-label="本次成绩" tabindex="-1">
+   <div class="printBand industrial" aria-hidden="true">
+    <div id="resultRelief"></div>
+    <div id="resultContours"></div>
+    <div class="recordDust"><i></i><i></i><i></i><i></i><i></i></div>
+   </div>
+   <div class="industrial" id="resultTransition" aria-hidden="true">
+    <div class="proofBackdrop">
+     <div class="proofLines"></div>
+     <div class="proofEdge"></div>
+    </div>
+    <div class="jacketPrint">
+     <div class="jacketCrop">
+      <div class="jacketInk"></div>
+      <svg class="jacketFallback" viewBox="0 0 100 100">
+       <path fill="#242727" d="M0 0h100v100H0z"/>
+       <path fill="#ffe12c" d="M43 0h39L45 100H6z"/>
+       <path stroke="#171918" stroke-width="2.6" d="M33 0 0 90M39 0 2 100M90 0 53 100"/>
+       <g fill="none" stroke="#eee" stroke-width=".24">
+        <path d="M0 26h100M0 74h100M26 0v100M74 0v100"/>
+        <path d="M0 46h100M0 54h100"/>
+       </g>
+       <g fill="#181b1b" transform="translate(50,50)">
+        <rect x="-17" y="-3" width="4" height="6" rx="1"/>
+        <rect x="-10" y="-8" width="4" height="16" rx="1"/>
+        <rect x="-3" y="-14" width="4" height="28" rx="1"/>
+        <rect x="4" y="-6" width="4" height="12" rx="1"/>
+        <rect x="11" y="-9" width="4" height="18" rx="1"/>
+       </g>
+      </svg>
+     </div>
+    </div>
+    <div class="proofCopy">
+     <div class="proofIndex"><i></i>TRACK RESULT</div>
+     <div class="maxCaption"><strong>理论值</strong>ALL PERFECT+</div>
+     <div class="proofType">
+      <strong id="awardTitle"><span id="awardLead"></span><span id="awardWord"></span><span id="awardPlus"></span></strong>
+      <div class="maximumType">
+       <div class="maxFigures">101<span>%</span></div>
+      </div>
+     </div>
+     <div class="proofCredit">
+      <span id="proofLevel"></span>
+      <strong id="proofSong" dir="auto"></strong>
+     </div>
+    </div>
+   </div>
+   <div class="resultSheet">
+    <div class="resultHeader">
+     <h2>本次成绩 <span>RESULT</span></h2>
+     <span id="resultMode"></span>
+     <button id="resultVideo" hidden title="导出视频 (Ctrl+E)" aria-label="导出视频"><svg viewBox="0 0 24 24"><path d="M13 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6M15 9l6-6m-5 0h5v5M9 9l5 3-5 3z"/></svg><span>导出视频</span></button>
+     <button id="resultClose" title="收起成绩 (Esc)" aria-label="收起成绩"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="resultTrack">
+     <i class="pressing industrial" aria-hidden="true"></i>
+     <div class="resultJacket">
+      <svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="12"/><ellipse cx="18" cy="18" rx="19.5" ry="6.1" transform="rotate(-36 18 18)"/><circle cx="18" cy="18" r="3" fill="currentColor" stroke="none"/></svg>
+      <img id="resultArt" hidden alt="">
+      <i class="coat" aria-hidden="true"></i>
+     </div>
+     <div class="resultCaption"><span id="resultLevel"></span><strong id="resultTitle"></strong><span id="resultArtist"></span></div>
+    </div>
+    <div class="resultStats">
+     <div class="resultHeadline">
+      <div><span class="resultLabel">达成率<span class="maxSeal industrial">理论值</span></span><div class="resultNumber"><b id="resultRate"></b><small>%</small></div></div>
+      <div class="resultAward">
+       <div class="gradeType"><strong id="resultRank"></strong><span class="awardBurst" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div>
+       <span id="resultBadge"></span>
+      </div>
+     </div>
+     <div class="resultMetrics">
+      <span>MAX COMBO <b id="resultCombo"></b><small id="comboMax"></small></span>
+      <span>DX SCORE <b id="resultDX"></b><small id="dxMax"></small></span>
+     </div>
+     <table aria-label="各类音符判定明细">
+      <thead><tr><th scope="col">判定</th><th scope="col">CRITICAL PERFECT</th><th scope="col">PERFECT</th><th scope="col">GREAT</th><th scope="col">GOOD</th><th scope="col">MISS</th></tr></thead>
+      <tbody id="resultRows"></tbody>
+     </table>
+     <div class="resultActions">
+      <div id="timingReview" class="industrial" hidden>
+       <span>判定偏差</span><span id="meanDelta"></span>
+       <canvas id="runPlot" width="880" height="72" role="img" aria-label="全曲判定偏差，偏早在下，偏晚在上"></canvas>
+      </div>
+      <button id="resultRetry"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M4 10a8.5 8.5 0 1 1 1.4 8"/></svg>再来一次</button>
+      <button id="resultLibrary">返回曲库<svg viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+     </div>
+    </div>
+   </div>
+  </section>
  </div>
  <div id="notice" role="status" hidden></div>
  <footer id="bar">
   <div id="track">
    <div id="cover"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v12M9 9l12-2"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="15" rx="3" ry="2.5"/></svg><img id="art" hidden alt=""></div>
-   <div class="metadata"><strong id="title">Orbit Lab</strong><div id="artist"></div>
+   <div class="metadata"><strong id="title">MAIVERSE</strong><div id="artist"></div>
     <div class="details"><select id="difficulty" aria-label="难度"></select><span id="designer"></span></div>
    </div>
   </div>
@@ -117,7 +358,7 @@
     <button id="next" aria-label="下一首" title="下一首"><svg viewBox="0 0 24 24" class="solid"><path d="M17.5 4H20v16h-2.5zM4 4l12 8-12 8z"/></svg></button>
     <button id="aheadHalf" class="stepTime" aria-label="前进 0.5 秒" title="前进 0.5 秒">+0.5s<svg viewBox="0 0 24 24"><path d="m6 6 6 6-6 6m7-12 6 6-6 6"/></svg></button>
    </div>
-   <div id="progress"><time id="clock">00:00</time><canvas id="density" role="slider" tabindex="0" aria-label="播放进度" aria-valuemin="0"></canvas><time id="total">00:00</time></div>
+   <div id="progress"><output id="seekLabel" class="industrial" aria-hidden="true" hidden></output><time id="clock">00:00</time><canvas id="density" role="slider" tabindex="0" aria-label="播放进度" aria-valuemin="0"></canvas><time id="total">00:00</time></div>
   </div>
   <div class="endTools">
    <div class="sliders">
@@ -132,14 +373,29 @@
  <dialog id="picker" aria-labelledby="pickerTitle">
   <header class="pickHeader">
    <h2 id="pickerTitle">曲库</h2><span id="matches" role="status"></span>
+   <button id="open" aria-keyshortcuts="F2" title="导入谱面 (F2)" aria-label="导入谱面"><svg viewBox="0 0 24 24"><path d="M3 8V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v2M3 20h16l3-9H5l-2 9V8"/></svg><span>导入谱面</span></button>
    <button id="refreshLibrary" title="重新扫描曲库中的新增、修改和删除" aria-label="刷新曲库"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 0 1 14-4l2 3m0-5v5h-5m5 5a8 8 0 0 1-14 4l-2-3m0 5v-5h5"/></svg><span>刷新曲库</span></button>
    <button id="closeLibrary" aria-label="关闭曲库" title="关闭 (Esc)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
   </header>
+  <aside id="selectionPanel" class="industrial" aria-label="选曲预览">
+   <div class="deckPrint" aria-hidden="true"><img id="deckBackdrop" hidden alt=""></div>
+   <div class="deckIndex"><i></i>TRACK <b id="deckNumber"></b><span id="deckFormat"></span></div>
+   <div id="deckArtwork">
+    <div class="pressing"></div>
+    <div class="deckSleeve"><span aria-hidden="true">♫</span><img id="deckImage" alt="" hidden><div class="sleeveCut" aria-hidden="true"></div></div>
+   </div>
+   <div class="deckInfo">
+    <div class="deckLabels"><span id="deckLevel"></span><span id="deckVersion"></span></div>
+    <strong id="deckTitle"></strong><span id="deckArtist"></span>
+    <div class="deckCredit"><small>谱师</small><span id="deckDesigner"></span></div>
+   </div>
+   <button id="openSelection">打开谱面<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h18m-7-7 7 7-7 7"/></svg></button>
+  </aside>
   <div class="filters">
    <label class="query"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg><input id="songQuery" aria-label="搜索曲库" type="search" autocomplete="off" placeholder="搜索曲名、作者、谱师或文件夹" autofocus></label>
-   <select id="tier" aria-label="难度"></select>
-   <select id="rating" aria-label="等级"></select>
-   <select id="version" aria-label="版本" title="按谱面版本筛选"></select>
+   <select id="tier" aria-label="难度"><option value="">MASTER 及以上</option></select>
+   <select id="rating" aria-label="等级"><option value="">12+ 及以上</option></select>
+   <select id="version" aria-label="版本" title="按谱面版本筛选"><option value="">全部版本</option></select>
    <select id="order" aria-label="排序">
     <option value="title">曲名排序</option><option value="new">最近添加</option><option value="version">版本从新到旧</option>
     <option value="desc" selected>等级从高到低</option><option value="asc">等级从低到高</option>
@@ -151,17 +407,99 @@
    <button id="toggleGroups">全部展开</button>
   </div>
   <div id="songList"></div>
-  <footer class="pickFoot"><span id="libraryStatus" role="status"></span><button id="clearFilters">重置筛选</button></footer>
+  <footer class="pickFoot"><div class="pickKeys industrial"><kbd>↑ ↓</kbd>选曲 <kbd>← →</kbd>难度 <kbd>Enter</kbd>打开</div><span id="libraryStatus" role="status"></span><button id="clearFilters">重置筛选</button></footer>
+ </dialog>
+ <div id="arrival" class="industrial" role="status" hidden>
+  <div class="arrivalPlate">
+   <div class="arrivalImage"><span aria-hidden="true">♫</span><img id="arrivalArt" alt="" hidden></div>
+   <div class="arrivalText">
+    <div class="arrivalLabel"><i></i><span id="arrivalLevel"></span></div>
+    <strong id="arrivalTitle"></strong><span id="arrivalArtist"></span>
+    <div class="arrivalLoading"><i></i>正在准备谱面</div>
+   </div>
+  </div>
+ </div>
+ <dialog id="videoDialog" aria-labelledby="videoTitle">
+  <header class="videoHead">
+   <div><h2 id="videoTitle">导出视频</h2><span id="videoTrack"></span></div>
+   <button id="videoClose" title="关闭 (Esc)" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+  </header>
+  <div id="videoSetup">
+   <div class="videoGrid">
+    <div>
+     <div id="videoPreview" aria-label="画面布局预览">
+      <div class="vTop"><i></i><b></b><i></i></div>
+      <div class="vStage">
+       <div id="vSleeve"><img id="vJacket" alt=""><i></i><i></i></div>
+       <canvas id="vRing" width="450" height="450"></canvas>
+       <div id="vResults"><strong>— %</strong><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="vBottom"><i></i><b></b><i></i></div>
+     </div>
+     <div class="videoSides">
+      <label><input id="vCover" type="checkbox">左侧封面和曲名</label>
+      <label><input id="vScore" type="checkbox">右侧实时成绩</label>
+     </div>
+    </div>
+    <div class="videoPrefs">
+     <div><span>演示模式</span><div class="vChoices" id="vMode" role="group" aria-label="演示模式"><button data-value="auto">自动</button><button data-value="ai">AI</button></div></div>
+     <div><span>画面</span><div class="vChoices" id="vLayout" role="group" aria-label="画面"><button data-value="clean">纯谱面</button><button data-value="stage">舞台</button><button data-value="ui">完整界面</button></div></div>
+     <div><span>分辨率</span><div class="vChoices" id="vSize" role="group" aria-label="分辨率"><button data-value="1080">1080P</button><button data-value="1440">2K</button><button data-value="2160">4K</button></div></div>
+     <div><span>帧率</span><div class="vChoices" id="vFps" role="group" aria-label="每秒帧数"><button data-value="30">30</button><button data-value="60">60</button><button data-value="90">90</button><button data-value="120">120</button></div></div>
+     <div><span>声音</span><div class="vAudio"><label><input type="checkbox" id="vMusic" checked>音乐</label><label><input type="checkbox" id="vSfx" checked>音效</label><small id="vAudioHint"></small></div></div>
+    </div>
+   </div>
+   <section class="videoTrim">
+    <div class="vTrimHead">
+     <div id="vRange" class="vChoices" role="group" aria-label="导出范围"><button data-value="whole">全曲</button><button data-value="clip">截取片段</button></div>
+     <label id="vOutroOption"><input type="checkbox" id="vOutro"><span>包含结算动画</span></label>
+    </div>
+    <div id="vCut">
+     <div id="vTrimBar">
+      <canvas id="vBins" width="1440" height="64"></canvas>
+      <i id="vPlayhead"></i>
+      <input type="range" id="vIn" min="0" step="1" aria-label="片段起点">
+      <input type="range" id="vOut" min="0" step="1" aria-label="片段终点">
+     </div>
+     <div class="vFields">
+      <div><label for="vStart">起点</label><input type="text" id="vStart" spellcheck="false" maxlength="12" aria-label="开始时间"><button id="vHereIn">取当前</button></div>
+      <div><label for="vEnd">终点</label><input type="text" id="vEnd" spellcheck="false" maxlength="12" aria-label="结束时间"><button id="vHereOut">取当前</button><button id="vToEnd">到曲尾</button></div>
+     </div>
+    </div>
+   </section>
+   <footer class="videoFoot">
+    <div><strong id="vSummary"></strong><small id="vHint"></small></div>
+    <button class="vPrimary" id="vStartJob">开始导出<svg viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+   </footer>
+  </div>
+  <div id="vJob" hidden>
+   <div class="vJobInfo"><strong id="vPhase" role="status"></strong><b id="vPercent"></b></div>
+   <progress id="vProgress" value="0" max="1"></progress>
+   <div id="vDetail"></div><small id="vFile"></small>
+   <footer class="videoFoot"><button id="vCancel">取消导出</button><button id="vNew">继续导出</button>
+    <button id="vMinimise" class="vPrimary">后台导出</button><button id="vReveal" class="vPrimary">打开文件夹</button></footer>
+  </div>
  </dialog>
  <dialog id="prefs" aria-labelledby="settingsTitle">
   <div class="prefHead"><h2 id="settingsTitle">设置</h2><button id="closePrefs" aria-label="关闭设置" title="关闭 (Esc)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div>
+  <nav class="prefJump industrial" aria-label="定位设置">
+   <button aria-current="location">声音</button><button>音符</button><button>画面</button><button>AI</button>
+  </nav>
   <div class="prefBody">
+   <label class="themeChoice"><span>界面风格</span><select id="uiTheme"><option value="industry">工业黄</option><option value="classic">经典紫</option></select></label>
+   <label class="fxOption industrial"><span><i aria-hidden="true"></i>增强视觉特效</span><input type="checkbox" id="visualFX" role="switch" checked></label>
    <h3>声音与同步</h3>
    <label><span>开场预备拍 <small id="beatCount"></small></span><input type="checkbox" id="countIn" role="switch" checked></label>
    <label>击打音效<input type="checkbox" id="sfx" role="switch" checked></label>
    <details id="noteMix">
     <summary>Note 音量<span id="mixLevel"></span></summary>
     <div class="rangeRow"><label for="noteVolume">Note 总音量</label><output id="noteVolumeValue"></output><input type="range" id="noteVolume" min="0" max="150" value="100"></div>
+    <label class="layerChoice">播放音效<select id="hitLayer" aria-describedby="layerHint">
+     <option value="all">全部音效</option>
+     <option value="answer">仅正解音</option>
+     <option value="judge">仅判定音</option>
+    </select></label>
+    <p id="layerHint" aria-live="polite"></p>
     <div class="mixHead"><span>分项音量</span><span>点名称开关 · ▶ 试听</span></div>
     <div id="audition" aria-label="音效开关和分项音量"></div>
     <p id="soundSource">OrbitChart 混音 · 内置合成音色</p>
@@ -171,8 +509,14 @@
    <div class="offsetRow"><label for="judgeOffset">目押偏移 · B</label><div><button data-delta="-1" aria-label="目押减一">−</button><input type="number" id="judgeOffset" min="-300" max="300" step="1" value="0"><span>ms</span><button data-delta="1" aria-label="目押加一">+</button></div></div>
    <p>只调整手动判定。经常 LATE 时调大，经常 FAST 时调小。</p>
    <h3>音符</h3>
+   <label>音符皮肤<select id="noteSkin"><option value="maiverse">MAIVERSE</option><option value="classic" disabled>经典（未安装）</option></select></label>
    <div class="rangeRow"><label for="flow">音符流速</label><output id="flowValue"></output><input type="range" id="flow" min="1" max="10.25" step=".25" value="8"></div>
    <label>Touch 流速<select id="touch"><option value="0">跟随音符</option></select></label>
+   <div class="rangeRow">
+    <label for="slideTiming">滑轨显示时机</label><output id="slideTimingValue" for="slideTiming"></output>
+    <input type="range" id="slideTiming" min="-1" max="1" step="0.1" value="0.1" aria-describedby="slideTimingHelp">
+   </div>
+   <p id="slideTimingHelp">负值提前，正值延后。0.0 为原时机。只调整滑轨淡入，不影响星头、滑动或判定。</p>
    <label>音符大小<select id="size"></select></label>
    <label>星头旋转<input type="checkbox" id="rotate" role="switch" checked></label>
    <h3>画面</h3>
@@ -184,6 +528,18 @@
    <label>判定分区<input type="checkbox" id="zones" role="switch"></label>
    <label>分区编号<input type="checkbox" id="labels" role="switch" disabled></label>
    <label>键位提示 · F1<input type="checkbox" id="keys" role="switch"></label>
+   <div id="jackOptions" hidden>
+    <h3>AI</h3>
+    <label>显示双手轨迹<input type="checkbox" id="handTrails" role="switch" aria-describedby="handTrailsHelp"></label>
+    <p id="handTrailsHelp">左蓝右红，保留 0.5 秒。实线接触，虚线抬手，圆点标出落点。</p>
+    <label>动作限制<input type="checkbox" id="limitMotion" role="switch" aria-describedby="motionHelp" checked></label>
+    <p id="motionHelp">按 1 倍速限制移动、急转和连续落手，按实际触点重新判定。关闭可对比原始分手。按 Home 重开生效。</p>
+    <label>纵连拆法<select id="jackStyle" aria-describedby="jackHelp">
+     <option value="auto">自动选择</option><option value="inner">纯内</option>
+     <option value="mixed">内外</option><option value="outer">纯外</option>
+    </select></label>
+    <p id="jackHelp">自动选择可用一次动作先压外键、再碰内屏。纯内、内外、纯外优先用于同位三连及以上，二连看前后落点。按 Home 重开或重新进入 AI 模式后生效。</p>
+   </div>
 
   </div>
   <div class="prefFoot"><button id="defaults">恢复默认设置</button><span id="saveStatus" role="status"></span><button id="done">保存并关闭</button></div>

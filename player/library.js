@@ -137,13 +137,13 @@ function createSongPicker(){
       text(button,"strong","",display);
       button.title=[title,difficulty(key),display,"谱师 "+(designers[key]||"未标注")].join(" · ");
       button.setAttribute("aria-label",button.title);
-      button.onclick=()=>choose(id,key);
+      button.onclick=()=>choose(e,key);
     }
     if(!shown.length){
       song.disabled=true;
       text(badges,"span","unreadable","无可用谱面");
     }
-    song.onclick=()=>choose(id,e.selected);
+    song.onclick=()=>choose(e,e.selected);
     const authors=new Map();
     for(const c of shown){
       const name=e.designers[c.key]||"未标注";
@@ -164,9 +164,92 @@ function createSongPicker(){
     credit.title="谱师 · "+Array.from(authors,([name,keys])=>
       keys.map(difficulty).join(" / ")+" "+name).join(" · ");
   }
+  // Preview independent of the active song and play queue. Only load one
+  // full cover when the pointer settles, even across thousands of rows.
+  let featured=null, pendingPreview;
+  const preview=$("selectionPanel");
+  function feature(e,key=e?.selected){
+    clearTimeout(pendingPreview);
+    const item=e?.shown.find(c=>c.key===key);
+    if(!item){
+      featured?.entry.row.querySelector(".previewTier")?.classList.remove("previewTier");
+      featured?.entry.row.classList.remove("featured");
+      featured=null;
+      preview.classList.add("empty");
+      $("openSelection").disabled=true;
+      return;
+    }
+    featured?.entry.row.querySelector(".previewTier")?.classList.remove("previewTier");
+    for(const badge of e.row.querySelectorAll(".badge"))
+      badge.classList.toggle("previewTier",badge.dataset.tier===key);
+    if(featured?.entry===e&&featured.key===key&&featured.index===e.position)return;
+    const same=featured?.entry===e;
+    featured?.entry.row.classList.remove("featured");
+    featured={entry:e,key,index:e.position};
+    preview.classList.remove("empty");
+    e.row.classList.add("featured");
+    $("openSelection").disabled=false;
+    $("deckNumber").textContent=String(e.position).padStart(4,"0");
+    $("deckFormat").textContent=e.format||"无音轨";
+    $("deckTitle").textContent=e.title;
+    $("deckArtist").textContent=e.artist||"—";
+    $("deckVersion").textContent=e.release;
+    $("deckDesigner").textContent=e.designers[key]||"未标注";
+    $("deckLevel").textContent=difficulty(key)+"  "+levelText(item.value);
+    for(const el of [$("deckTitle"),$("deckArtist"),$("deckDesigner")])el.title=el.textContent;
+    if(!same){
+      const img=$("deckImage");
+      img.hidden=true;
+      Kinetic.sleeve(null);
+      if(e.cover&&preview.offsetWidth){
+        const src="jacket/"+e.id;
+        img.src=src;
+        img.decode().then(()=>{
+          if(featured?.entry!==e)return;
+          img.hidden=false;
+          Kinetic.sleeve(img);
+          if(entryMotion.enabled())img.animate([{clipPath:"inset(0 100% 0 0)"},{clipPath:"inset(0)"}],
+            {duration:245,easing:"cubic-bezier(.16,.8,.23,1)"});
+        }).catch(()=>{});
+      }
+      if(entryMotion.enabled()&&preview.offsetWidth)
+        preview.querySelector(".deckInfo").animate([{opacity:.25,translate:"0 8px"},{opacity:1,translate:"none"}],
+          {duration:210,easing:"ease-out"});
+    }
+  }
+  $("openSelection").onclick=()=>{if(featured)choose(featured.entry,featured.key);};
+  function previewRow(ev){
+    const entry=ev.target.closest(".songRow")?.entry;
+    if(!entry||scanning||!entry.selected)return;
+    const key=ev.target.closest(".badge")?.dataset.tier||entry.selected;
+    clearTimeout(pendingPreview);
+    if(ev.type==="focusin")feature(entry,key);
+    else pendingPreview=setTimeout(()=>feature(entry,key),54);
+  }
+  list.addEventListener("pointerover",previewRow);
+  list.addEventListener("focusin",previewRow);
+  // On touch screens wait until the fling settles before decoding an album.
+  list.addEventListener("scrollend",()=>{
+    if(!panel.hasAttribute("data-phone")||!dialog.open||scanning||!preview.offsetWidth)return;
+    const box=list.getBoundingClientRect();
+    const row=document.elementFromPoint(box.x+box.width*.4,box.y+box.height*.5)?.closest(".songRow");
+    if(row?.entry?.selected&&list.contains(row)&&row.entry!==featured?.entry)feature(row.entry);
+  });
+  dialog.addEventListener("close",()=>clearTimeout(pendingPreview));
+  function initialPreview(){
+    feature(matches.find(e=>e.id===chart.song&&e.selected)||matches.find(e=>e.selected));
+  }
+  const showDeck=matchMedia("(min-width:1080px) and (min-height:580px)");
+  showDeck.addEventListener("change",()=>{
+    if(!showDeck.matches||!dialog.open)return;
+    const old=featured;
+    feature(null);
+    if(old)feature(old.entry,old.key);else initialPreview();
+  });
   let selection="";
   function filter(){
     if(scanning)return;
+    entryMotion.stop();
     selection=chart.song+":"+chart.level;
     nearby.disconnect();
     const words=normalize(query.value).trim().split(/\s+/).filter(Boolean);
@@ -201,6 +284,7 @@ function createSongPicker(){
     });
     $("matches").textContent=matches.length+" / "+entries.length+" 首";
     for(const [i,e] of matches.entries()){
+      e.position=i+1;
       if(i<18||e.id===chart.song)renderRow(e);
       else if(e.rendered!==e.signature){
         e.row.replaceChildren();
@@ -209,22 +293,22 @@ function createSongPicker(){
       }
     }
     list.replaceChildren(...matches.map(e=>e.row));list.scrollTop=0;
+    initialPreview();
     if(!matches.length)text(list,"p","noSongs",allTiers&&allRatings?
       "没有匹配的曲目，试试其他关键词或等级":"没有匹配的曲目，试试「全部展开」或更换筛选条件");
   }
-  async function choose(id,level){
+  async function choose({id,row},level){
     if(scanning||state==="loading"||!level)return;
     const previous=queue;
     queue=matches.filter(e=>e.selected).map(e=>({id:e.id,level:e.id===id?level:e.selected}));
-    dialog.close();
-    try{await switchFile("song",{id,level});}
+    try{await selectSong(row,"song",{id,level});}
     catch(err){queue=previous;sync();tip("谱面打开失败，请检查文件或刷新曲库。"+err.message,6000);}
   }
   const status=$("libraryStatus"), refreshButton=$("refreshLibrary");
   async function load(refresh=false){
     if(scanning)return;
     scanning=true;
-    refreshButton.disabled=$("closeLibrary").disabled=true;
+    $("open").disabled=refreshButton.disabled=$("closeLibrary").disabled=true;
     dialog.setAttribute("aria-busy","true");
     status.textContent=refresh?"正在扫描本地谱面…":"正在读取曲库索引…";
     try{
@@ -247,16 +331,37 @@ function createSongPicker(){
       return;
     }finally{
       scanning=false;
-      refreshButton.disabled=$("closeLibrary").disabled=false;
+      $("open").disabled=refreshButton.disabled=$("closeLibrary").disabled=false;
       dialog.removeAttribute("aria-busy");
     }
     updateMenus();
     list.querySelector(".isCurrent")?.scrollIntoView({block:"center"});
   }
   refreshButton.onclick=()=>load(true);
+  action("open",async()=>{
+    if(scanning||dialog.inert||state==="loading")return;
+    if(!dialog.open)return switchFile("open");
+    // Leave the existing selection, filters and scroll position intact on cancel.
+    dialog.inert=true;
+    status.textContent="";
+    try{
+      if(await switchFile("open"))dialog.close();
+    }catch(error){
+      status.textContent="导入失败 · "+error.message;
+    }finally{
+      dialog.inert=false;
+      if(dialog.open)$("open").focus({preventScroll:true});
+    }
+  });
+  dialog.onkeydown=e=>{
+    if(e.code!=="F2")return;
+    e.preventDefault();
+    if(!e.repeat)$("open").click();
+  };
   async function open(){
     if(scanning||dialog.open||state==="loading")return;
     if(playing&&mode==="manual")await pause();
+    entryMotion.stop();
     dialog.showModal();query.focus();query.select();
     status.textContent="";
     if(!entries.length||entries.length!==chart.library.length)await load();
@@ -264,8 +369,16 @@ function createSongPicker(){
       filter();
       list.querySelector(".isCurrent")?.scrollIntoView({block:"center"});
     }
+    if(dialog.open){
+      if(featured?.entry.cover&&preview.offsetWidth&&$("deckImage").hidden){
+        const {entry,key}=featured;
+        feature(null);
+        feature(entry,key);
+      }else if(!featured)initialPreview();
+      entryMotion.rows(list);
+    }
   }
-  dialog.oncancel=e=>{if(scanning)e.preventDefault();};
+  dialog.oncancel=e=>{if(scanning||dialog.inert)e.preventDefault();};
   lowerTiers.onclick=()=>setGroups(!expanded(lowerTiers),expanded(lowerRatings));
   lowerRatings.onclick=()=>setGroups(expanded(lowerTiers),!expanded(lowerRatings));
   $("toggleGroups").onclick=()=>{
@@ -285,6 +398,15 @@ function createSongPicker(){
   list.onkeydown=e=>{
     // Holding Enter after leaving the search field must not activate the row.
     if(e.key==="Enter"&&e.repeat)e.preventDefault();
+    if(["ArrowLeft","ArrowRight"].includes(e.key)){
+      const row=e.target.closest(".songRow");
+      if(!row)return;
+      e.preventDefault();
+      const buttons=Array.from(row.querySelectorAll(".songMain,.badge"));
+      const step=e.key==="ArrowLeft"?-1:1;
+      buttons[(buttons.indexOf(e.target)+step+buttons.length)%buttons.length].focus();
+      return;
+    }
     if(!["ArrowDown","ArrowUp"].includes(e.key))return;
     e.preventDefault();
     const i=matches.findIndex(m=>m.row.contains(e.target));

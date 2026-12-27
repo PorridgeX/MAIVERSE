@@ -1,12 +1,12 @@
 # 判定分析与实现边界
 
-参考 [TeamMajdata/MajdataPlay 的固定提交](https://github.com/TeamMajdata/MajdataPlay/tree/6d25b0b2f13987bea4e2ce6fc6172880ff687c4b)。本次是静态源码分析，未运行 Unity 原工程做逐帧差分，也没有测量街机硬件。文中的规则描述限于该版本的常规非 Classic 分支。下方链接可定位到原文件。Orbit Lab 的运行代码为独立 Python 实现。
+参考 [TeamMajdata/MajdataPlay 的固定提交](https://github.com/TeamMajdata/MajdataPlay/tree/6d25b0b2f13987bea4e2ce6fc6172880ff687c4b)。本次是静态源码分析，未运行 Unity 原工程做逐帧差分，也没有测量街机硬件。文中的规则描述限于该版本的常规非 Classic 分支。下方链接可定位到原文件。MAIVERSE 的运行代码为独立 Python 实现。
 
 ## 从谱面到输入
 
 [NoteLoader](https://github.com/TeamMajdata/MajdataPlay/blob/6d25b0b2f13987bea4e2ce6fc6172880ff687c4b/Assets/Scripts/Scenes/Game/NoteLoader.cs#L319) 将同一时点的对象按类型分配，建立索引，给同刻 TOUCH 连接相邻区域。[SensorArea](https://github.com/TeamMajdata/MajdataPlay/blob/6d25b0b2f13987bea4e2ce6fc6172880ff687c4b/Assets/Scripts/IO/Base/Enums/SensorArea.cs) 枚举 33 个逻辑触区。A 与 B 同向，D 与 E 在相邻编号之间，C 居中。另有八个外键。输入有两种含义，按下事件可被消费，持续状态每次更新都能读取。长按和滑条需要持续状态，点按需要从松开到按下的边沿。
 
-[NoteManager](https://github.com/TeamMajdata/MajdataPlay/blob/6d25b0b2f13987bea4e2ce6fc6172880ff687c4b/Assets/Scripts/Scenes/Game/NoteControllers/NoteManager.cs#L304) 可按输入时间戳换算音乐时间，也能回退到当前帧。桌面还可选择将外键映射到 A 区。[TapDrop](https://github.com/TeamMajdata/MajdataPlay/blob/6d25b0b2f13987bea4e2ce6fc6172880ff687c4b/Assets/Scripts/Scenes/Game/NoteBehaviours/TapDrop.cs#L311) 先检查窗口和队首，再尝试按钮和触区事件。Orbit Lab 按毫秒单调推进，每次完整输入求新增集合，K 和 A 分开，K 不自动代触摸，A 可以打同位外键音符。每个新边沿只分配给一个可用对象。同位竞争选择最早进入窗口者，和上游各类队列的调度顺序可能有差异。渲染帧率不会改变事先指定的动作时间。
+[NoteManager](https://github.com/TeamMajdata/MajdataPlay/blob/6d25b0b2f13987bea4e2ce6fc6172880ff687c4b/Assets/Scripts/Scenes/Game/NoteControllers/NoteManager.cs#L304) 可按输入时间戳换算音乐时间，也能回退到当前帧。桌面还可选择将外键映射到 A 区。[TapDrop](https://github.com/TeamMajdata/MajdataPlay/blob/6d25b0b2f13987bea4e2ce6fc6172880ff687c4b/Assets/Scripts/Scenes/Game/NoteBehaviours/TapDrop.cs#L311) 先检查窗口和队首，再尝试按钮和触区事件。MAIVERSE 按毫秒单调推进，每次完整输入求新增集合，K 和 A 分开，K 不自动代触摸，A 可以打同位外键音符。每个新边沿只分配给一个可用对象。同位竞争选择最早进入窗口者，和上游各类队列的调度顺序可能有差异。渲染帧率不会改变事先指定的动作时间。
 
 上游移动触控会对位置做[圆形采样](https://github.com/TeamMajdata/MajdataPlay/blob/6d25b0b2f13987bea4e2ce6fc6172880ff687c4b/Assets/Scripts/IO/InputManager/MobileTouchPanelHelper.cs#L35)。鼠标和 Python 的 locate 优先按 OrbitChart sensors.js 的判定区多边形命中，中心两半合并为 C。区间空隙或没有该依赖时用极坐标扇区和半径阈值划分，A1 中轴在正上方顺时针 22.5°，D1 在正上方。单点只命中一个区，半径输入在中心与两圈各 16 点采样，多个手指取并集。几何边界属于实验模型，不能用于校准实机。
 
@@ -28,7 +28,7 @@
 
 ### 长按
 
-[HoldDrop](https://github.com/TeamMajdata/MajdataPlay/blob/6d25b0b2f13987bea4e2ce6fc6172880ff687c4b/Assets/Scripts/Scenes/Game/NoteBehaviours/HoldDrop.cs#L139) 和 [TouchHoldDrop](https://github.com/TeamMajdata/MajdataPlay/blob/6d25b0b2f13987bea4e2ce6fc6172880ff687c4b/Assets/Scripts/Scenes/Game/NoteBehaviours/TouchHoldDrop.cs#L151) 分离头部与身体。普通 HOLD 忽略前 100 ms、后 200 ms，TOUCH HOLD 忽略前 250 ms、后 200 ms。有效区间为空时只看头。中段短暂掉触有约两帧容错，超过后回计整段。Orbit Lab 对相邻动作间隔做连续时间积分，覆盖率为 1 减累计有效松手时间除以中段长度。与逐帧累计相比，边界会存在差异。
+[HoldDrop](https://github.com/TeamMajdata/MajdataPlay/blob/6d25b0b2f13987bea4e2ce6fc6172880ff687c4b/Assets/Scripts/Scenes/Game/NoteBehaviours/HoldDrop.cs#L139) 和 [TouchHoldDrop](https://github.com/TeamMajdata/MajdataPlay/blob/6d25b0b2f13987bea4e2ce6fc6172880ff687c4b/Assets/Scripts/Scenes/Game/NoteBehaviours/TouchHoldDrop.cs#L151) 分离头部与身体。普通 HOLD 忽略前 100 ms、后 200 ms，TOUCH HOLD 忽略前 250 ms、后 200 ms。有效区间为空时只看头。中段短暂掉触有约两帧容错，超过后回计整段。MAIVERSE 对相邻动作间隔做连续时间积分，覆盖率为 1 减累计有效松手时间除以中段长度。与逐帧累计相比，边界会存在差异。
 
 [NoteLongDrop 的尾判定](https://github.com/TeamMajdata/MajdataPlay/blob/6d25b0b2f13987bea4e2ce6fc6172880ff687c4b/Assets/Scripts/Scenes/Game/NoteBehaviours/NoteLongDrop.cs#L72) 将头和覆盖率组合。以下给出本地使用的对应关系。
 
@@ -56,7 +56,7 @@
 
 顺时针角速度约为 min(1080, 9.25697628 × L ÷ T) 度/秒。以 1-5 为例，滑行 1 秒约转 0.514 圈/秒，滑行 0.5 秒约转 1.029 圈/秒。流速设置只改变出现在屏幕上的时间，无须为快慢流速重新计算角速度。
 
-Orbit Lab 在解析时为每个星头保存角速度，窗口和 CanvasPixels 在 View.prepare 后覆盖 spin。旧版 pygame 使用同一速度并翻转角度符号。角度沿用 OrbitChart 的判定时刻基准，部分复杂连滑接缝的箭头数量按 Classic 布局估算。这里处理的是向外接近判定线的星头，沿轨道移动的引导星仍跟随轨道切线。旋转不参与判定或回放指纹计算。
+MAIVERSE 在解析时为每个星头保存角速度，窗口和 CanvasPixels 在 View.prepare 后覆盖 spin。旧版 pygame 使用同一速度并翻转角度符号。角度沿用 OrbitChart 的判定时刻基准，部分复杂连滑接缝的箭头数量按 Classic 布局估算。这里处理的是向外接近判定线的星头，沿轨道移动的引导星仍跟随轨道切线。旋转不参与判定或回放指纹计算。
 
 ## 计分和训练建议
 

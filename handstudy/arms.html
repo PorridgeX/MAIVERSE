@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MAIVERSE · 双臂动作复盘</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--fg:#e8f1fc;--faint:#9aacc2;--bg:#0b111b;--line:#263547;--panel:#111c2a;--accent:#6de7ce;--left:#6cafff;--right:#ff7889;--risk:#ffbf66}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1310px;margin:auto;padding:22px 26px 42px}
+header,nav,.line,.mode,.controls,.actions,.legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.line{justify-content:space-between}
+h1{font-size:25px;line-height:1.4;margin:0}
+h2{font-size:19px;margin:0;overflow-wrap:anywhere}
+.mini,small,.dim,footer{color:var(--faint);font-size:12px}
+.brand{font-weight:750;letter-spacing:2px;color:var(--accent);font-size:12px}
+button,input,select{background:var(--panel);color:var(--fg);border:1px solid #35475e;font:inherit;border-radius:9px;min-height:36px;padding:6px 11px;max-width:100%}
+button,select,input[type=range]{cursor:pointer}
+button:hover,button:focus-visible,input:focus-visible,select:focus-visible{border-color:var(--accent)}
+button[aria-pressed=true],button.strong{background:var(--accent);border-color:var(--accent);color:#082f28;font-weight:700}
+button:disabled{cursor:default;opacity:.45}
+#song{flex:1;min-width:215px}
+nav{margin:18px 0 12px}
+#filter{width:190px}
+#hint{margin-top:4px}
+.cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;margin:12px 0}
+.card,.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.card{padding:10px 15px}.card b{display:block;font-size:22px;font-weight:650;line-height:1.5}
+.box{padding:16px}
+.columns{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(310px,1fr);gap:12px}
+#stage{width:100%;height:auto;display:block}
+.controls{margin-top:8px;gap:6px}
+#play{min-width:76px}
+#clock{color:var(--accent);font-size:17px;white-space:nowrap;font-weight:650}
+#timeline{width:100%;height:56px;display:block;cursor:pointer}
+#seek{width:100%;height:19px;display:block;min-height:0;accent-color:var(--accent);margin:0;padding:0}
+#status{color:var(--accent);font-weight:600}
+#status.warn,.warn{color:var(--risk)}
+.l{color:var(--left)}.r{color:var(--right)}.good{color:var(--accent)}
+.legend{font-size:12px;gap:15px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:6px 4px;text-align:right;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--faint);font-weight:500}
+.actions{gap:5px;margin:10px 0 8px}.actions button{font-size:12px;padding:5px 8px;min-height:31px}
+#compare{margin-top:14px}
+#compare td,#compare th{padding:4px}
+#readout{margin:6px 0 10px}
+#message{min-height:22px}
+footer{line-height:1.75;margin-top:14px}a{color:var(--accent)}
+@media(max-width:850px){main{padding:14px}.columns{grid-template-columns:1fr}.card{padding:8px 10px}.card b{font-size:19px}.cards{gap:6px}}
+@media(max-width:580px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.card:first-child{grid-column:span 2}.card:first-child b{display:inline;margin:0 14px}.box{padding:10px}nav{gap:5px}#filter{width:40%}#song{flex-basis:100%}h1{font-size:21px}button,select{padding:6px 8px}#clock{font-size:15px}.legend{gap:6px}}
+</style>
+<main>
+<header>
+<div><div class="brand">MAIVERSE　/　MOTION</div><h1>双臂动作复盘</h1></div>
+<div class="mode"><button id="old">原始分手</button><button id="new">动作限制</button></div>
+</header>
+<div id="hint" class="dim"></div>
+<nav>
+<input type="search" id="filter" placeholder="搜索曲名或编号" aria-label="曲名或编号">
+<select id="order" aria-label="列表排序"><option value="risk">按干涉时长</option><option value="accel">按原加速度</option><option value="miss">按受限 MISS</option><option value="drop">按达成率下降</option><option value="diff">按难度</option></select>
+<select id="song" aria-label="选择谱面"></select><a href="charts.csv">下载明细</a>
+</nav>
+<div class="cards" id="cards"></div>
+<div class="columns">
+<section class="box">
+<div class="line"><h2 id="title"></h2><span id="clock"></span></div>
+<div class="line"><div id="status" role="status">读取中…</div><div class="legend"><span class="l">● 左臂</span><span class="r">● 右臂</span><span class="dim">空心为悬空</span></div></div>
+<canvas id="stage" width="1500" height="830" aria-label="从玩家视角和上方观察双臂的四个关节位置"></canvas>
+<div class="controls">
+<button class="strong" id="play">播放</button><button id="back" aria-label="上一帧">−1 帧</button><button id="step" aria-label="下一帧">+1 帧</button>
+<select id="speed" aria-label="播放速度"><option value=".125">⅛ 倍速</option><option value=".25" selected>¼ 倍速</option><option value=".5">½ 倍速</option><option value="1">原速</option></select>
+<span class="mini">← → 逐帧　空格暂停</span>
+</div>
+<canvas id="timeline" width="1500" height="112" aria-label="双手加速度与干涉区间"></canvas>
+<input id="seek" type="range" min="0" max="1" step="1" value="0" aria-label="时间">
+<div class="line mini"><span>蓝红线为接触点加速度 · <span class="warn">橙条为模型干涉</span></span><span id="span"></span></div>
+<div class="actions" id="jumps"></div><div class="mini" id="message" role="status"></div>
+</section>
+<section class="box">
+<div class="line"><b>当前姿势</b><span class="mini">距离以厘米计</span></div>
+<table id="readout"></table>
+<div class="line"><b>全曲对比</b><span class="mini">两次独立判定</span></div>
+<table id="compare"></table>
+</section>
+</div>
+<footer><div id="bodyInfo"></div>
+左右交叉只统计双手都接触时，左手在右手右方的时长。干涉统计全程，包括悬空。模型将双臂分成有厚度的上臂、前臂和手部。固定的肘部朝向发生重叠时，再试两侧各 ±25° 的姿势。九种组合都未找到可用姿势才标橙色。图中始终显示中间姿势。干涉提示需要复查，其他姿势或躯干移动也可能避开。<br>
+加速度用前后各 25 毫秒的位移估算，速度峰值另检查每一段。轨迹点代表等效接触位置，手腕位置由模型估计。限制值仅为模拟参数。成绩以本机手动判定为准。视图无音频，变速只影响复盘。
+</footer></main>
+<script>
+const audit=/*DATA*/null;
+const $=s=>document.getElementById(s), rows=audit.rows, hz=audit.hz, body=audit.body;
+const palette=['#6cafff','#ff7889'], fmt=(n,d=2)=>Number(n).toFixed(d);
+const total=(mode,key)=>rows.reduce((n,r)=>n+r[mode][key],0);
+let selected=null, mode="limited", buffers={}, t=0, last=0, playing=false, phase=0, ready=false;
+$("hint").textContent=rows.length+" 张谱 · 1 倍速 · "+hz+" Hz 采样　全部谱面干涉累计 "+fmt(total("raw","stuck_s"),1)+" → "+fmt(total("limited","stuck_s"),1)+" 秒，MISS "+total("raw","miss")+" → "+total("limited","miss")+"。";
+$("bodyInfo").textContent="模型假设　内屏半径 "+fmt(100*body.radius,1)+" cm，肩宽 "+fmt(100*body.width,1)+" cm，肩高于圆心 "+fmt(100*body.height,1)+" cm，肩距屏 "+fmt(100*body.depth,1)+" cm。上臂、前臂、手部分别为 "+[body.upper,body.fore,body.hand].map(x=>fmt(100*x,1)).join("、")+" cm。";
+function stamp(s){
+ const ms=Math.round(Math.abs(s)*1000);
+ return (s<0?"−":"")+Math.floor(ms/60000)+":"+fmt(ms%60000/1000,3).padStart(6,"0");
+}
+const make=(tag,txt)=>{const e=document.createElement(tag);e.textContent=txt;return e};
+const label=r=>(r.level=="6"?"白":r.level=="5"?"紫":"Lv."+r.level)+"  "+r.title+"  "+r.rating;
+function offers(){
+ const q=$("filter").value.toLowerCase().trim(),cmp={risk:r=>r.limited.stuck_s,accel:r=>r.raw.a,miss:r=>r.limited.miss,drop:r=>r.raw.score-r.limited.score,diff:r=>r.rating==="14+"?14.6:parseFloat(r.rating)}[$("order").value];
+ const list=rows.filter(r=>r.title.toLowerCase().includes(q)||r.id.includes(q)).sort((a,b)=>cmp(b)-cmp(a));
+ $("song").replaceChildren(...list.map(r=>new Option(label(r),r.clip)));
+ if(!list.length){$("song").append(new Option("没有匹配的谱面",""));return}
+ const r=list.find(r=>r===selected)||(!selected&&list.find(r=>r.id==="11663"&&r.level==="6"))||list[0];
+ $("song").value=r.clip;
+ if(selected!==r)load(r);
+}
+function pause(){playing=false;$("play").textContent="播放"}
+function load(r){
+ pause();selected=r;buffers={};ready=false;
+ $("title").textContent=label(r);$("status").textContent="读取双臂轨迹…";$("message").textContent="";
+ $("clock").textContent="";$("span").textContent="";$("readout").replaceChildren();
+ const c=$("stage").getContext("2d");c.resetTransform();c.clearRect(0,0,1500,830);
+ $("timeline").getContext("2d").clearRect(0,0,1500,112);
+ const el=document.createElement("script");
+ el.src="clips/"+r.clip+".js";
+ el.onerror=()=>{if(selected===r)$("status").textContent="轨迹读取失败，请保留 clips 文件夹。"};
+ el.onload=()=>el.remove();document.head.append(el);
+ summary();
+}
+async function decode(s){
+ const bytes=Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+ const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"));
+ return new Int16Array(await new Response(stream).arrayBuffer());
+}
+window.armClip=async (index,a,b)=>{
+ if(selected.clip!==index)return;
+ try{
+  const [raw,limited]=await Promise.all([decode(a),decode(b)]);
+  if(selected.clip!==index)return;
+  buffers={raw,limited};ready=true;
+  setMode(mode,selected.raw.stuck_at!=null?selected.raw.stuck_at+selected.raw.stuck_long/2:selected.raw.a_at);
+ }catch(e){$("status").textContent="请用支持本地解压的新版 Edge 或 Chrome 打开。"}
+};
+function summary(){
+ const a=selected.raw,b=selected.limited,m=selected[mode];
+ $("old").setAttribute("aria-pressed",mode==="raw");$("new").setAttribute("aria-pressed",mode==="limited");
+ $("cards").replaceChildren(...[
+ ["达成率",fmt(m.score,4)+"%",m.miss+" MISS"],
+["平面速度峰值",fmt(m.peak_speed)+" m/s","常规 "+audit.speed+" / 靠框 "+audit.rim_speed+" m/s"],
+["平面加速度峰值",fmt(m.a,1)+" m/s²","常规 "+audit.accel+" / 靠框 "+audit.rim_accel+" m/s²"],
+ ["双手交叉",fmt(m.cross_s)+" 秒","双手接触 "+fmt(m.both_s)+" 秒"],
+ ["模型干涉",fmt(m.stuck_s)+" 秒","最长连续 "+fmt(m.stuck_long)+" 秒"]
+ ].map(([name,value,desc])=>{const c=make("div","");c.className="card";c.append(make("small",name),make("b",value),make("small",desc));return c}));
+ const info=[["单手起手次数 / 秒","peak1",0],["最短落手间隔 ms","min_gap_ms",1],["腕速峰值 m/s","wrist_v",2],["腕加速度峰值 m/s²","wrist_a",1],["肘屈曲峰值 °","flex",1],["肘角速度峰值 °/s","omega",0],["最远肩到指尖 cm","reach",1,100],["够不到的时长 s","unreachable_s",3],["按压时够不到 s","unreachable_down_s",3],["接触点过近 s","close_s",3],["双手按下时干涉 s","stuck_down_s",3],["全部干涉 s","stuck_s",3],["达成率 %","score",4],["MISS","miss",0]];
+ $("compare").innerHTML="<tr><th>指标</th><th>原始</th><th>限制</th></tr>"+info.map(([n,k,d,f=1])=>"<tr><td>"+n+"</td>"+[a,b].map(s=>"<td class='"+(s===m?"good":"")+"'>"+(s[k]==null?"—":fmt(s[k]*f,d))+"</td>").join("")+"</tr>").join("");
+ $("jumps").replaceChildren();
+ for(const [name,s] of [["原始最长干涉",a.stuck_at==null?null:a.stuck_at+a.stuck_long/2],["当前最长干涉",m.stuck_at==null?null:m.stuck_at+m.stuck_long/2],["加速度峰值",m.a_at],["肘角速度峰值",m.omega_at],["最远落点",m.reach_at],["最长交叉",m.cross_at==null?null:m.cross_at+m.cross_long/2],["下一个 MISS",m.miss_times[0]]]){
+   const e=make("button",name);e.disabled=!ready||s==null;
+   e.onclick=()=>{pause();const x=name==="下一个 MISS"?(m.miss_times.find(y=>y>t+.5/hz)??s):s;seek(x);$("message").textContent=name+"　"+stamp(x)};$("jumps").append(e);
+ }
+ const next=make("button","下一处干涉");next.disabled=!ready||!m.stuck_s;
+ next.onclick=()=>{
+   pause();
+   const data=buffers[mode],n=data.length/33,flag=i=>data[i*33]&32;
+   let i=+$("seek").value;
+   while(i<n&&flag(i))i++;
+   while(i<n&&!flag(i))i++;
+   if(i===n){i=0;while(i<n&&!flag(i))i++}
+   let end=i+1;while(end<n&&flag(end))end++;
+   seek(m.start+(i+Math.floor((end-i-1)/2))/hz);
+   $("message").textContent="模型干涉　"+stamp(m.start+i/hz)+" – "+stamp(m.start+end/hz)+"　持续 "+fmt((end-i)/hz,3)+" 秒";
+ };
+ $("jumps").append(next);
+}
+function setMode(next,at=t){
+ pause();mode=next;summary();
+ if(!ready)return;
+ $("seek").max=buffers[mode].length/33-1;
+ $("span").textContent=stamp(selected[mode].start+Number($("seek").max)/hz);
+ $("message").textContent="切换两种方案会保留当前谱面时间。";timeline();seek(at);
+}
+function timeline(){
+ const c=$("timeline").getContext("2d"),data=buffers[mode],n=data.length/33,w=1500;
+ c.clearRect(0,0,w,112);c.fillStyle="#0c1624";c.fillRect(0,10,w,96);
+ const max=Math.max(selected.raw.a,selected.limited.a,150);
+ for(let x=0;x<w;x++){
+  let flag=0,l=0,r=0;
+  for(let i=Math.floor(x*n/w);i<Math.ceil((x+1)*n/w);i++){
+   const p=i*33;flag|=data[p];l=Math.max(l,data[p+14]);r=Math.max(r,data[p+30]);
+  }
+  if(flag&32){c.fillStyle="#ffbf66";c.fillRect(x,100,1,9)}
+  [l,r].forEach((v,h)=>{c.fillStyle=palette[h];c.globalAlpha=.85;c.fillRect(x,54,1,(h?1:-1)*42*v/(max*10));c.globalAlpha=1});
+ }
+}
+function draw(data,p){
+ const c=$("stage").getContext("2d");c.setTransform(2,0,0,2,0,0);c.clearRect(0,0,750,415);
+ const flag=data[p];
+ const arms=palette.map((color,h)=>{
+   const o=p+1+16*h, point=k=>[data[o+k],data[o+k+1],data[o+k+2]];
+   return {color,down:data[o]>0,points:[[(h-.5)*body.width*1000,-body.height*1000,body.depth*1000],point(1),point(4),point(7)],
+   flex:data[o+10]/10,elev:data[o+11]/10,v:data[o+12]/100,a:data[o+13]/10,reach:data[o+14]/10,ok:data[o+15]}
+ });
+ const line=(a,b,color,width)=>{c.beginPath();c.strokeStyle=color;c.lineWidth=width;c.lineCap="round";c.moveTo(...a);c.lineTo(...b);c.stroke()};
+ const dot=(pt,r,fill,stroke,width=1)=>{c.beginPath();c.arc(...pt,r,0,Math.PI*2);c.fillStyle=fill;c.fill();c.strokeStyle=stroke;c.lineWidth=width;c.stroke()};
+ const text=(txt,x,y,color="#97aabe",size=14)=>{c.fillStyle=color;c.textAlign="center";c.font="500 "+size+"px system-ui";c.fillText(txt,x,y)};
+ const scale=.47/Math.max(1,body.radius/.28,body.depth/.50,body.width/.5);
+ const front=([x,y])=>[205+x*scale,195+y*scale],top=([x,y,z])=>[576+x*scale*.86,83+z*scale*.92];
+ text("玩家视角",205,24);text("俯视 · 上方为屏幕",576,24);
+ dot(front([0,0]),body.radius*1000*scale,"#0c1624","#36526b",2);
+ for(let i=0;i<8;i++){
+  const a=(i+.5)*Math.PI/4,r=body.radius*1000;
+  text(String(i+1),...front([1.115*r*Math.sin(a),-1.115*r*Math.cos(a)]));
+  line(front([.86*r*Math.sin(a),-.86*r*Math.cos(a)]),front([r*Math.sin(a),-r*Math.cos(a)]),"#58738f",2);
+ }
+ line(top([-310,0,0]),top([310,0,0]),"#6586a1",4);
+ line([406,41],[406,371],"#263748",1);
+ for(const proj of [front,top]){
+  line(proj(arms[0].points[0]),proj(arms[1].points[0]),"#425369",9);
+  const parts=[];
+  for(const arm of arms)for(let i=0;i<3;i++)parts.push({arm,i,depth:(arm.points[i][2]+arm.points[i+1][2])*.5});
+  if(proj===front)parts.sort((a,b)=>b.depth-a.depth);
+  for(const {arm,i} of parts){
+   const a=proj(arm.points[i]),b=proj(arm.points[i+1]);
+   line(a,b,arm.color+"3b",[33,26,16][i]);line(a,b,arm.color,[9,7,5][i]);
+  }
+  for(const arm of arms){
+   arm.points.forEach((q,i)=>{dot(proj(q),[6,7,5,6][i],i===3&&arm.down?"#fff":"#0b111b",arm.color,2.6)});
+  }
+ }
+ text("肩　—　肘　—　腕　—　接触点",205,394);
+ text("肩距屏幕 "+fmt(body.depth*100,1)+" cm",576,368);
+ text("当前两手间距 "+fmt(Math.hypot(...arms[0].points[3].map((v,i)=>v-arms[1].points[3][i]))/10,1)+" cm",576,394);
+ const issues=[];
+ if(arms.some(a=>!a.ok&&a.reach>(body.upper+body.fore+body.hand)*100))issues.push("固定肩位下够不到落点");
+ else if(!arms.every(a=>a.ok))issues.push("姿势超出示例范围");
+ if(flag&32)issues.push("模型干涉");else if(flag&24)issues.push("改变肘部朝向可错开");
+ if(flag&2)issues.push("双手交叉");if(flag&4)issues.push("接触点过近");
+ $("status").className=flag&32||!arms.every(a=>a.ok)?"warn":"";
+ $("status").textContent=issues.join(" · ")||"当前采样未发现干涉";
+ $("readout").innerHTML="<tr><th>位置 / 动作</th><th class='l'>左手</th><th class='r'>右手</th></tr>"+
+ [["状态",a=>a.down?"接触":"悬空"],["平面速度 m/s",a=>fmt(a.v)],["平面加速度 m/s²",a=>fmt(a.a,1)],["肩到接触点",a=>fmt(a.reach,1)],["肘屈曲 °",a=>fmt(a.flex,1)],["上臂抬起 °",a=>fmt(a.elev,1)]].map(([k,fn])=>"<tr><td>"+k+"</td>"+arms.map(a=>"<td>"+fn(a)+"</td>").join("")+"</tr>").join("");
+}
+function seek(sec){
+ if(!ready)return;
+ const m=selected[mode],i=Math.min(+$("seek").max,Math.max(0,Math.round((sec-m.start)*hz)));
+ t=m.start+i/hz;$("clock").textContent=stamp(t);$("seek").value=i;draw(buffers[mode],i*33);
+}
+function loop(now){
+ if(!playing)return;
+ phase+=Math.min(100,now-last)*.001*+$("speed").value;last=now;seek(phase);
+ if(+$("seek").value>=+$("seek").max)pause();else requestAnimationFrame(loop);
+}
+$("play").onclick=()=>{if(!ready)return;if(playing)return pause();if(+$("seek").value>=+$("seek").max)seek(selected[mode].start);
+ playing=true;phase=t;last=performance.now();$("play").textContent="暂停";requestAnimationFrame(loop)};
+$("step").onclick=()=>{pause();seek(t+1/hz)};$("back").onclick=()=>{pause();seek(t-1/hz)};
+$("seek").oninput=()=>{pause();seek(selected[mode].start+Number($("seek").value)/hz)};
+$("timeline").onclick=e=>{pause();seek(selected[mode].start+e.offsetX/$("timeline").clientWidth*Number($("seek").max)/hz)};
+$("old").onclick=()=>setMode("raw");$("new").onclick=()=>setMode("limited");
+$("order").onchange=offers;$("filter").oninput=offers;
+$("song").onchange=()=>{if($("song").value!=="")load(rows[+$("song").value])};
+document.addEventListener("keydown",e=>{
+ if(["INPUT","SELECT"].includes(e.target.tagName))return;
+ const id=({ArrowLeft:"back",ArrowRight:"step",Space:"play"})[e.code];if(id){e.preventDefault();$(id).click()}
+});offers();
+</script></html>

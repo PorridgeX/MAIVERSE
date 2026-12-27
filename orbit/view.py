@@ -54,7 +54,6 @@ BUTTONS = {
     "open": (609, 10, 110, 34),
     "auto": (730, 10, 105, 34),
     "mute": (846, 10, 89, 34),
-    "save": (946, 10, 105, 34),
     "start": (1062, 10, 108, 34),
     "full": (1181, 10, 82, 34),
     "spin": (106, 748, 102, 26),
@@ -271,7 +270,6 @@ class View:
             ("open", "导入谱面  F2", False),
             ("auto", "自动演示  Tab", mode == "演示"),
             ("mute", "静音  M" if muted else "声音  M", False),
-            ("save", "保存回放  F4", False),
             ("start", status + "  Enter", True),
             ("full", "全屏  F11", False),
         ]:
@@ -330,7 +328,7 @@ class View:
         pg.draw.line(s, LINE, (0, 827), (W, 827))
         s.blit(self.thumb, (18, 838))
         label(s, env.chart.title, 84, 851, 18, INK, "b", limit=568)
-        desc = self.meta.get("artist", "Orbit Lab")
+        desc = self.meta.get("artist", "MAIVERSE")
         lv = env.chart.difficulty
         des = self.meta.get("des_" + lv) or self.meta.get("des")
         if des:
@@ -383,7 +381,6 @@ class View:
                     ("C", "空格"),
                     ("重来", "Home"),
                     ("单帧", "."),
-                    ("打开回放", "F3"),
                     ("流速", "- / +"),
                 ]
             ):

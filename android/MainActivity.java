@@ -39,7 +39,7 @@ public final class MainActivity extends Activity {
         }
         cache=new AtomicFile(new File(getFilesDir(),"catalog-v1.json"));
         FrameLayout frame=new FrameLayout(this);
-        frame.setBackgroundColor(0xff101225);
+        frame.setBackgroundColor(0xff181a1b);
         if(Build.VERSION.SDK_INT>=35){
             frame.setOnApplyWindowInsetsListener((v,insets)->{
                 android.graphics.Insets pad=insets.getInsets(WindowInsets.Type.systemBars()
@@ -51,7 +51,7 @@ public final class MainActivity extends Activity {
         web=new WebView(this);
         frame.addView(web);
         setContentView(frame);
-        web.setBackgroundColor(0xff101225);
+        web.setBackgroundColor(0xff181a1b);
         web.setKeepScreenOn(true);
         WebSettings settings=web.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -82,6 +82,7 @@ public final class MainActivity extends Activity {
     }
     private static String mime(String ext){
         if(ext.equals("wasm"))return "application/wasm";
+        if(ext.equals("woff2"))return "font/woff2";
         if(ext.equals("js"))return "application/javascript";
         if(ext.equals("css"))return "text/css";
         if(ext.equals("html"))return "text/html";

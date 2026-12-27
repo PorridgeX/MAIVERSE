@@ -1,4 +1,5 @@
-"""Build an offline APK with Windows SDK tools and a JDK. Run with Orbit Lab's venv."""
+"""Build an offline APK with Windows SDK tools and a JDK. Run with the MAIVERSE venv."""
+import argparse
 import hashlib
 import json
 import os
@@ -16,11 +17,12 @@ ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
 from canvas_player import LocalPlayer, Session
 
-OUT = Path(os.environ.get("ORBIT_ANDROID", "D:/OrbitLab-Android")).resolve()
-JDK = Path(os.environ.get("JAVA_HOME", "D:/PyCharm 2026.2.3/jbr")) / "bin"
+# Keep the existing SDK cache and signing key so 1.1.0 users can update in place.
+OUT = Path(os.environ.get("ORBIT_ANDROID", ROOT.parent / "OrbitLab-Android")).resolve()
+JDK = Path(os.environ.get("JAVA_HOME", "C:/Program Files/Java/jdk-17")) / "bin"
 TOOLS = OUT / "android-15"
 JAR = OUT / "android-35/android.jar"
-APK = OUT / "OrbitLab.apk"
+APK = OUT / "MAIVERSE.apk"
 DEPS = [
     ("https://dl.google.com/android/repository/build-tools_r35_windows.zip",
      "5753c679a1b90bcf6fbc9945a2ce39dfb9e74f1df0831a1e1866ae5b594326f0", TOOLS / "aapt2.exe"),
@@ -66,10 +68,12 @@ def assets(dest):
     # Share the desktop allowlist. No user library, settings, history or replays.
     with LocalPlayer(Session()) as player:
         for name, path in player.assets.items():
+            if name.startswith(("skin/", "effects/", "sfx/")):
+                continue
             target = dest / name
             target.parent.mkdir(exist_ok=True, parents=True)
             shutil.copyfile(path, target)
-        (dest / "samples.json").write_text(json.dumps(player.samples))
+        (dest / "samples.json").write_text("[]")
     for name in ("pyodide.js", "pyodide.asm.js", "pyodide.asm.wasm", "pyodide-lock.json", "python_stdlib.zip"):
         shutil.copyfile(OUT / "package" / name, dest / name)
     shutil.copytree(HERE / "web", dest, dirs_exist_ok=True)
@@ -78,7 +82,14 @@ def assets(dest):
     (dest / "NOTICE.txt").write_text("Pyodide 0.27.7 (MPL-2.0) source: https://github.com/pyodide/pyodide/tree/0.27.7\n"
                                      "CPython 3.12.7: https://github.com/python/cpython/tree/v3.12.7\n")
     with zipfile.ZipFile(dest / "engine.zip", "w", zipfile.ZIP_DEFLATED) as z:
-        for module in "__init__ chart engine library player replay sensors stars zones".split():
+        # Keep the engine offline. Explicitly include the local hand planner,
+        # leaving out the desktop-only renderer, training code and media.
+        modules = (
+            "__init__ chart engine library player replay sensors stars zones "
+            "palms hand_policy hands motion comfort gestures alternation rail_brushes touch_strokes"
+        )
+        z.write(ROOT / "orbit/hand_policy.json", "orbit/hand_policy.json")
+        for module in modules.split():
             z.write(ROOT / "orbit" / (module + ".py"), "orbit/" + module + ".py")
         for name in ("player/modules.json", "charts/Pulse.txt"):
             z.write(ROOT / name, name)
@@ -86,9 +97,9 @@ def assets(dest):
             z.write(ROOT / "research/oc" / name, "research/oc/" + name)
         z.write(HERE / "mobile.py", "mobile.py")
     patch(dest / "index.html", [
-        ('<script defer src="client.js">', '<link rel="stylesheet" href="mobile.css">\n<script defer src="mobile.js"></script>\n<script defer src="client.js">'),
+        ('<script defer src="client.js">', '<link rel="stylesheet" href="mobile.css">\n<link rel="stylesheet" href="phone.css">\n<script defer src="mobile.js"></script>\n<script defer src="client.js">'),
         ('<body>', '''<body>
-<div id="boot"><strong>Orbit <em>Lab</em></strong><span id="bootText">正在加载本地播放器…</span></div>
+<div id="boot"><strong>MAI<em>VERSE</em></strong><span id="bootText">正在加载本地播放器…</span></div>
 <dialog id="scan"><span id="scanText"></span></dialog>'''),
         ('<button id="refreshLibrary"', '<button id="folder">选择文件夹</button><button id="refreshLibrary"'),
         ('<div id="stageInfo"', '<button id="exitWide" aria-label="退出全屏">✕</button><div id="stageInfo"'),
@@ -102,10 +113,22 @@ def assets(dest):
         ('"audio?"+id', '"audio/"+chart.song+"?v="+id'),
         ('"cover?"+id', '"cover/"+chart.song+"?v="+id'),
         ('await panel.requestFullscreen()', 'panel.classList.add("wide")'),
-        ('center:$("center").value,rate,remain,', 'center:$("center").value,rate,remain,decor:false,'),
-        ('const wide=width>=1000 && height>=415 && width-height>=440;', 'const wide=false;'),
+        ('const wide=width>=1000 && height>=415 && width-height>=440;',
+         'const wide=width>=620 && height>=180 && width-height>=342;'),
+        ('width>0&&width<=710&&height-width>=188', 'width>0&&height-width>=188'),
+    ])
+    # Share the actual desktop artwork. phone.css fits the deck to a short
+    # landscape rail or a portrait strip without changing the iPad/site CSS.
+    desktop_deck = "(min-width:1080px) and (min-height:580px)"
+    phone_deck = "(min-width:680px) and (min-height:300px), (min-height:600px)"
+    patch(dest / "identity.css", [(desktop_deck, phone_deck)])
+    patch(dest / "kinetic.css", [
+        (desktop_deck, phone_deck),
+        ("@media(min-width:711px) and (aspect-ratio > 4/5){", "@media all{"),
+        ("@media(min-width:961px){", "@media all{"),
     ])
     patch(dest / "library.js", [
+        (desktop_deck, phone_deck),
         ('dialog.showModal();query.focus();query.select();', 'dialog.showModal();'),
         ('return {open,adjacent,sync};', '''async function reopen(){
     entries=[];queue=[];query.value=tier.value=rating.value=version.value="";
@@ -128,7 +151,7 @@ def sign(src):
     if not ks.exists():
         run(JDK / "keytool.exe", "-genkeypair", "-keystore", ks, "-storetype", "PKCS12",
             "-alias", "orbitlab", "-keyalg", "RSA", "-keysize", "3072", "-validity", "10000",
-            "-storepass:env", "ORBIT_KEY", "-dname", "CN=Orbit Lab", env=env)
+            "-storepass:env", "ORBIT_KEY", "-dname", "CN=MAIVERSE", env=env)
     signer = [JDK / "java.exe", "-jar", TOOLS / "lib/apksigner.jar"]
     signed = src.with_name("signed.apk")
     run(*signer, "sign", "--ks", ks, "--ks-pass", "env:ORBIT_KEY", "--out", signed, src, env=env)
@@ -137,7 +160,7 @@ def sign(src):
     print(f"{APK}  {APK.stat().st_size:,} bytes")
 
 
-def build():
+def build(*, side_by_side=False):
     prepare()
     with tempfile.TemporaryDirectory(dir=OUT) as temp:
         work = Path(temp)
@@ -153,7 +176,14 @@ def build():
             "--release", "--lib", JAR, "--min-api", "26", "--output", dex, work / "code.jar")
         run(TOOLS / "aapt2.exe", "compile", "--dir", HERE / "res", "-o", work / "res.zip")
         unsigned = work / "base.apk"
-        run(TOOLS / "aapt2.exe", "link", "-I", JAR, "--manifest", HERE / "AndroidManifest.xml",
+        manifest = HERE / "AndroidManifest.xml"
+        if side_by_side:
+            # A separately signed build must not displace an existing install.
+            manifest = Path(shutil.copy(manifest, work))
+            patch(manifest, [
+                ('package="app.orbitlab.player"', 'package="app.orbitlab.player.industry"'),
+            ])
+        run(TOOLS / "aapt2.exe", "link", "-I", JAR, "--manifest", manifest,
             "-o", unsigned, work / "res.zip")
         assets(site)
         with zipfile.ZipFile(unsigned, "a", zipfile.ZIP_DEFLATED) as z:
@@ -166,4 +196,6 @@ def build():
 
 
 if __name__ == "__main__":
-    build()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--side-by-side", action="store_true", help="Use a separate app ID alongside 1.0.1")
+    build(side_by_side=parser.parse_args().side_by_side)

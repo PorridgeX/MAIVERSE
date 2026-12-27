@@ -1,5 +1,6 @@
 "use strict";
 function mobilePlayer(){
+  panel.setAttribute("data-phone","");
   const engine=new Worker("engine.js");
   let busy=false, sequence=Promise.resolve(),entries=[],selected=null,folderCallback;
   const link={readyState:1,send(raw){
@@ -44,7 +45,7 @@ function mobilePlayer(){
     if(!response.ok)throw Error("曲库索引读取失败");
     entries=await response.json();
     if(!entries.length)entries.push({id:0,practice:true,chart:"practice",title:"Pulse Circuit",
-      artist:"Orbit Lab",ratings:{"1":"3"},folder:"Pulse",format:"",cover:false,added:0,version:"",designers:{}});
+      artist:"MAIVERSE",ratings:{"1":"3"},folder:"Pulse",format:"",cover:false,added:0,version:"",designers:{}});
   }
   function present(result,e){
     const c=result.chart;
@@ -120,6 +121,7 @@ function mobilePlayer(){
     if($("prefs").open)$("done").click();
     else if($("picker").open)$("closeLibrary").click();
     else if(panel.classList.contains("wide"))panel.classList.remove("wide");
+    else if(!$("trackResults").hidden)$("resultClose").click();
     else if(!Landing.visible())$("toStart").click();
     else return false;
     return true;
@@ -128,9 +130,13 @@ function mobilePlayer(){
     try{
       const [first,,samples]=await Promise.all([run({op:"init"}),readIndex(),fetch("samples.json").then(r=>r.json())]);
       present(first,entries[0]?.practice?entries[0]:null);
-      first.samples=samples;first.settings=saved("prefs",{});first.landing=home();
+      first.samples=samples;first.settings=saved("prefs",{});first.landing=home();first.aiAvailable=true;
+      // 1.1.2 could persist the rotate-screen button's numeric value as
+      // the star preference. Keep genuine boolean choices from the switch.
+      if(typeof first.settings.rotate==="number")delete first.settings.rotate;
       await init(first);
       $("boot").remove();
+      bindPhoneEffects();
       $("folder").onclick=()=>{$("picker").close();$("open").click();};
       $("exitWide").onclick=()=>{if(!panel.classList.contains("locked"))panel.classList.remove("wide");};
       const lock=document.createElement("button");
@@ -159,7 +165,7 @@ function mobilePlayer(){
         '<path d="M19 16a8 8 0 0 1-14 0"/><path d="M5 20v-4h4"/></svg>';
       const rotate=()=>{try{OrbitAndroid.rotate();}catch{}};
       const rotateTop=document.createElement("button");
-      rotateTop.id="rotate";
+      rotateTop.id="rotateScreen";
       rotateTop.type="button";
       rotateTop.title="旋转屏幕";
       rotateTop.setAttribute("aria-label","旋转屏幕");
@@ -197,4 +203,54 @@ function mobilePlayer(){
     }
   });
   return link;
+}
+
+// Android has no hover. Share the same decoded artwork and label as desktop.
+// Include the unprinted dial as a stop and suspend the timer off the home page.
+function bindPhoneEffects(){
+  const hero=document.querySelector(".startHero"), cards=$("quickSongs");
+  const motion=matchMedia("(prefers-reduced-motion: reduce)");
+  let timer, current=null, start=null;
+  const active=()=>panel.hasAttribute("data-fx")&&Landing.visible()&&
+    !document.hidden&&!document.querySelector("dialog[open]");
+  function show(tile){
+    clearTimeout(timer);
+    current?.classList.remove("onDial");
+    current=tile;
+    current?.classList.add("onDial");
+    OrbitUI.label(tile);
+    if(!motion.matches&&active()&&cards.querySelector(".quickArt img"))
+      timer=setTimeout(()=>step(1),tile?5200:2400);
+  }
+  function step(direction){
+    if(!active())return;
+    const tiles=[null,...cards.querySelectorAll(".quickSong:has(.quickArt img)")];
+    show(tiles[(tiles.indexOf(current)+direction+tiles.length)%tiles.length]);
+  }
+  function reset(){start=null;show(null);}
+  hero.addEventListener("pointerdown",e=>{
+    if(!e.isPrimary||!active()||e.target.closest("button"))return;
+    start={id:e.pointerId,x:e.clientX,y:e.clientY};
+    hero.setPointerCapture(e.pointerId);
+  });
+  hero.addEventListener("pointercancel",()=>{start=null;});
+  hero.addEventListener("pointerup",e=>{
+    if(e.pointerId!==start?.id)return;
+    const dx=e.clientX-start.x,dy=e.clientY-start.y;
+    start=null;
+    if(Math.abs(dx)>Math.max(32,Math.abs(dy)*1.4))step(dx<0?1:-1);
+  });
+  cards.addEventListener("pointerdown",e=>{
+    const tile=e.target.closest(".quickSong");
+    if(tile&&active()&&tile.querySelector(".quickArt img"))show(tile);
+  });
+  const observer=new MutationObserver(reset);
+  observer.observe(cards,{childList:true});
+  observer.observe(panel,{attributes:true,attributeFilter:["data-fx"]});
+  observer.observe($("landing"),{attributes:true,attributeFilter:["hidden"]});
+  for(const dialog of document.querySelectorAll("dialog"))
+    observer.observe(dialog,{attributes:true,attributeFilter:["open"]});
+  document.addEventListener("visibilitychange",reset);
+  motion.addEventListener("change",reset);
+  reset();
 }

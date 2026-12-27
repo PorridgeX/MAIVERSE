@@ -208,16 +208,16 @@ const ClassicTouch = (() => {
 
   // Both effects modes enter here in local, scaled coordinates. Rotate only
   // the sparks, keeping the flash and the firework at the hit position.
-  function tapAccent(c, n, age) {
+  function tapAccent(c, n, age, tone) {
     if (age < .12) {
       const p = age / .12;
       const r = 15 + 10 * (1 - (1 - p) ** 2);
       const glow = c.createRadialGradient(0, 0, 0, 0, 0, r);
-      glow.addColorStop(0, "#fff62b49");
-      glow.addColorStop(.64, "#fff51d76");
-      glow.addColorStop(.85, "#fff42cba");
-      glow.addColorStop(.94, "#ffef3686");
-      glow.addColorStop(1, "#ffdc0000");
+      glow.addColorStop(0, tone ? tone.main+"49" : "#fff62b49");
+      glow.addColorStop(.64, tone ? tone.main+"76" : "#fff51d76");
+      glow.addColorStop(.85, tone ? tone.main+"ba" : "#fff42cba");
+      glow.addColorStop(.94, tone ? tone.main+"86" : "#ffef3686");
+      glow.addColorStop(1, tone ? tone.edge+"00" : "#ffdc0000");
       c.save();
       c.globalAlpha *= 1 - p * p * (3 - 2 * p);
       disk(c, 0, 0, r, glow);
@@ -226,7 +226,7 @@ const ClassicTouch = (() => {
     if (n.touchTurn) c.rotate(n.touchTurn);
   }
 
-  function tapSparks(c, age) {
+  function tapSparks(c, age, tone) {
     const progress = clamp(age / 0.22);
     const flight = 1 - (1 - progress) ** 2;
     c.save();
@@ -239,11 +239,11 @@ const ClassicTouch = (() => {
       c.rotate(angle + flight * 0.32);
       if (i % 2) {
         polygon(c, 4.1 - progress, 4, Math.PI / 4);
-        outline(c, "#e6c543", 1.35);
+        outline(c, tone?.main ?? "#e6c543", 1.35);
       } else {
-        c.fillStyle = "#ffc72a";
+        c.fillStyle = tone?.main ?? "#ffc72a";
         glint(c, 6.3 - 1.9 * progress);
-        c.fillStyle = "#fff57a";
+        c.fillStyle = tone?.core ?? "#fff57a";
         glint(c, 2.75 - progress);
       }
       c.restore();
@@ -252,13 +252,13 @@ const ClassicTouch = (() => {
         Math.cos(angle + 0.5) * (8 + flight * 9),
         Math.sin(angle + 0.5) * (8 + flight * 9),
         1.45 - 0.65 * progress,
-        "#fff793",
+        tone?.core ?? "#fff793",
       );
     }
     c.restore();
   }
 
-  function holdRelease(c, age) {
+  function holdRelease(c, age, tone) {
     const p = clamp(age / 0.32);
     const flight = 1 - (1 - p) ** 2;
     c.save();
@@ -268,8 +268,8 @@ const ClassicTouch = (() => {
       c.rotate((i * Math.PI) / 2 + 0.18);
       c.translate(0, -14 - 15 * flight);
       polygon(c, 6 + flight * 15, 6, Math.PI / 3 - 0.18);
-      outline(c, "#bc9528", 4 - p);
-      outline(c, "#ffed57", 2.45 - 0.8 * p);
+      outline(c, tone?.edge ?? "#bc9528", 4 - p);
+      outline(c, tone?.main ?? "#ffed57", 2.45 - 0.8 * p);
       c.restore();
     }
     c.restore();
@@ -332,7 +332,7 @@ const ClassicTouch = (() => {
     return n.kind === "touchhold" ? 0.32 : 0.22;
   }
 
-  function impact(c, n, xy, age, size, release = false) {
+  function impact(c, n, xy, age, size, release = false, tone = null) {
     if (age < 0 || age >= duration(n, release)) return;
     c.save();
     c.beginPath();
@@ -344,10 +344,10 @@ const ClassicTouch = (() => {
     c.scale(size, size);
     c.lineJoin = "round";
     if (n.kind === "touchhold") {
-      if (age < 0.32) holdRelease(c, age);
+      if (age < 0.32) holdRelease(c, age, tone);
     } else if (age < 0.22) {
-      tapAccent(c, n, age);
-      tapSparks(c, age);
+      tapAccent(c, n, age, tone);
+      tapSparks(c, age, tone);
     }
     c.restore();
   }

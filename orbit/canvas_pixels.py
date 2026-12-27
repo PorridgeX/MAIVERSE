@@ -7,7 +7,7 @@ from .engine import Env
 from .player import DEFAULT, JudgeFeed, Session, payload
 
 # Read only the playfield, excluding DOM controls and the result sidebar.
-_CAPTURE = """({packet,size,flow,touch,brightness})=>{
+_CAPTURE = """({packet,size,flow,touch,brightness,judgeText})=>{
     accept(packet,true);
     time=packet.t;
     if(!window.observation){
@@ -16,7 +16,7 @@ _CAPTURE = """({packet,size,flow,touch,brightness})=>{
         observation.getContext("2d",{willReadFrequently:true});
     }
     View.render(observation,chart,time,flow,1,touch,{
-        viewport:{width:size,height:size},hands:plan,jacket:image,brightness,rotateStars:true
+        skin:$("noteSkin").value,viewport:{width:size,height:size},hands:plan,jacket:image,brightness,judgeText,rotateStars:true
     });
     const ctx=observation.getContext("2d");
     ctx.save();
@@ -39,10 +39,15 @@ _CAPTURE = """({packet,size,flow,touch,brightness})=>{
 class CanvasPixels:
     """Open one headless Edge page per chart and reuse it for every frame."""
 
-    def __init__(self, size=256, *, chart_path=None, flow=8, touch=7.5, brightness=15):
+    def __init__(
+        self, size=256, *, chart_path=None, flow=8, touch=7.5, brightness=15, judge_text=False
+    ):
         if not isinstance(size, int) or not 32 <= size <= 2048:
             raise ValueError("size must be between 32 and 2048")
-        self.options = {"size": size, "flow": flow, "touch": touch, "brightness": brightness}
+        self.options = {
+            "size": size, "flow": flow, "touch": touch, "brightness": brightness,
+            "judgeText": judge_text,
+        }
         self.path = chart_path
         self.stack = ExitStack()
         self.chart = None

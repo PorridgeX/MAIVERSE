@@ -1,0 +1,137 @@
+/* The render viewport always has the same aspect and layout, at a variable pixel density. */
+#previewCard.renderVideo{
+ & *, & *::before, & *::after{transition:none!important}
+ & #notice, & #videoOpen, & #keyGuide, &.wide #stageInfo, &.noSleeve #wing, &.noScore .stageScore,
+ &.renderBare .stageTrim, &.renderBare #ambient{display:none!important}
+ &.renderBare #stage::before, &.renderBare #stage::after{content:none}
+ &.renderBare #stage #ring{width:100%;mask-image:none}
+}
+/* Capture the fixed part of the selected theme once. Leave the dynamic
+   controls in layout so their pixel coordinates remain identical. */
+#previewCard.renderVideo.renderPlate{
+  & #ring, & #clock, & #density, & #wingTime, & #wingBpm, & #beatIndex,
+  & #deckMeter, & #delta, & #achievementValue, & #noteCounts dd b,
+  & #handGrades dd, & #hitStrip{visibility:hidden!important}
+  & #noteCounts>div{--judged:0%!important}
+  & #wingProgress::-webkit-progress-value{background:transparent}
+  & #wing .pressing{animation:none!important}
+  &.renderDisc .wingCover, &.renderDisc .sleeveStage::after{visibility:hidden}
+}
+#previewCard.renderVideo.renderOffscreen{visibility:hidden}
+#previewCard #videoOpen{white-space:nowrap}
+#previewCard #videoOpen .vPlay{fill:currentColor;stroke-width:1.1}
+#previewCard #videoOpen[data-busy]{color:var(--accent)}
+#previewCard #videoOpen[data-ready]{color:#76e5bd}
+#previewCard #videoDialog{
+  width:min(824px,96vw);padding:0;margin:auto;max-height:94dvh;
+  background:var(--surface);color:var(--text);border:1px solid #ffffff30;border-radius:10px;
+  box-shadow:0 30px 90px #0009;overflow:auto;scrollbar-width:thin;
+  font:550 14px/1.35 var(--sans);font-variant-numeric:tabular-nums;
+  --well:#0e121b;--active:#201631;--edge:#ffffff23;--gutter:clamp(16px,3.4vw,32px);
+  &::backdrop{background:#050609a8;backdrop-filter:blur(9px)}
+  & h2{font:730 23px/1.3 var(--sans);margin:0;white-space:nowrap;display:flex;align-items:center;gap:12px}
+  & h2::before{content:"";width:6px;height:21px;background:var(--accent);transform:skewX(-16deg)}
+  & .videoHead,& .videoFoot,& .videoGrid,& .videoTrim,& #vJob{padding:20px var(--gutter)}
+  & .videoHead,& .videoFoot,& .videoHead>div,& .vTrimHead,& .vJobInfo{display:flex;align-items:center;gap:18px;justify-content:space-between}
+  & .videoHead{background:linear-gradient(110deg,transparent 64%,#ffffff05 64% 78%,transparent 78%),var(--surface);border-bottom:1px solid var(--edge);padding-block:13px;padding-right:16px}
+  & .videoHead>div{min-width:0}
+  & .videoHead::after{content:"";margin-left:auto;width:50px;height:12px;flex:none;opacity:.44;
+    background:repeating-linear-gradient(-59deg,var(--soft) 0 4px,transparent 4px 7px)}
+  & #videoClose{order:1}
+  & #vHereIn:disabled,& #vHereOut:disabled{opacity:.5}
+  & #videoTrack{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--soft)}
+  & .videoGrid{display:grid;grid-template-columns: .97fr 1.03fr;gap:var(--gutter);padding-top:24px;padding-bottom:18px}
+  & .videoGrid>div{min-width:0}
+  & #videoPreview{position:relative;display:flex;flex-direction:column;aspect-ratio:16/9;overflow:hidden;
+    background:radial-gradient(ellipse at center,#1d2124,#090a0b);border:1px solid var(--edge);container-type:inline-size}
+  & .vTop,& .vBottom{display:none;background:#242729;height:7%;padding-inline:3%;align-items:center;justify-content:space-between}
+  & .vBottom{height:11%}
+  & .vTop i,& .vBottom i{width:18%;height:2px;background:#bec5ca55}
+  & .vTop b{width:7%;height:65%;background:var(--accent)}
+  & .vBottom b{width:3.6%;aspect-ratio:1;background:var(--accent);border-radius:50%}
+  & #videoPreview.fullUI :is(.vBottom,.vTop){display:flex}
+  & .vStage{position:relative;flex:1;min-height:0;background:linear-gradient(90deg,#ffffff08 1px,transparent 1px),linear-gradient(#ffffff08 1px,transparent 1px);background-size:15px 15px}
+  & #vRing{position:absolute;left:50%;transform:translateX(-50%);width:auto;height:100%;aspect-ratio:1;border-radius:50%;background:#000}
+  & #vSleeve,& #vResults{position:absolute;top:50%;transform:translateY(-50%);width:14%;display:grid;gap:1.3cqw}
+  & #vSleeve{left:4%}
+  & #vSleeve img{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:#333736}
+  & #vSleeve i,& #vResults i{height:2px;background:#ffffff7a}
+  & #vSleeve i:last-child{width:62%;background:var(--accent)}
+  & #vResults{right:4%}
+  & #vResults strong{font-size:2.55cqw;letter-spacing:-.035em}
+  & #vResults i{background:linear-gradient(to right,#fff7 50%,transparent 50% 72%,#fff7 72%)}
+  & .videoSides,& .vAudio,& label{display:flex;align-items:center}
+  & .videoSides{justify-content:space-between;margin-top:14px;gap:6px}
+  & label{gap:8px;cursor:pointer;color:var(--soft);font-size:13px;white-space:nowrap}
+  & label:has(:disabled){opacity:.45;cursor:default}
+  & input[type=checkbox]{appearance:none;width:16px;height:16px;flex:none;border:1px solid #ffffff6a;border-radius:2px;margin:0;display:grid;place-items:center;cursor:inherit}
+  & input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
+  & input[type=checkbox]:checked::before{content:"";width:8px;height:4px;border-left:2px solid var(--active);border-bottom:2px solid var(--active);transform:translateY(-1px) rotate(-45deg)}
+  & .videoPrefs{display:flex;flex-direction:column;justify-content:space-between;gap:11px}
+  & .videoPrefs>div{display:grid;align-items:center;grid-template-columns:74px minmax(0,1fr)}
+  & .vAudio{gap:18px}
+  & .vChoices{display:flex;align-items:stretch;padding:3px;gap:3px;background:var(--well);border:1px solid var(--edge);border-radius:4px}
+  & .vChoices button{flex:1;height:32px;min-width:0;padding:0 4px;white-space:nowrap;font-size:14px;border-radius:2px}
+  & .vChoices button[aria-pressed=true], & .vPrimary{font-weight:720;background:var(--accent);color:var(--active);clip-path:var(--cut)}
+  & .videoTrim{border-top:1px solid var(--edge);padding-block:17px}
+  & #vRange{width:212px}
+  & #vTrimBar{position:relative;margin:18px 8px 14px;height:36px;cursor:ew-resize;touch-action:none}
+  & #vBins{width:100%;height:100%;display:block}
+  & #vPlayhead{position:absolute;top:0;height:100%;width:1px;background:white;pointer-events:none}
+  & #vPlayhead:before{content:"";position:absolute;left:-3px;top:0;border:4px solid transparent;border-top-color:#fff}
+  & #vTrimBar input{position:absolute;inset:0 -8px;display:block;border:0;width:calc(100% + 16px);height:100%;background:none;pointer-events:none}
+  & #vTrimBar input::-webkit-slider-thumb{pointer-events:auto;cursor:ew-resize;width:16px;height:36px;border:0;border-radius:2px;box-shadow:none;
+    background:linear-gradient(90deg,transparent 42%,#151716 42% 58%,transparent 58%) center/100% 42% no-repeat,var(--accent)}
+  & .vFields,& .vFields>div{display:flex;align-items:center;justify-content:space-between;gap:9px}
+  & .vFields input{font:630 15px var(--sans);font-variant-numeric:tabular-nums;letter-spacing:.025em;padding:6px;width:113px;min-width:0;text-align:center;color:var(--text);background:var(--well);border:1px solid var(--edge);border-radius:2px}
+  & .vFields button{border:1px solid var(--edge);height:32px;padding:0 11px;font-size:13px}
+  & .videoFoot{border-top:1px solid var(--edge);background:var(--well)}
+  & .videoFoot strong{display:block;font-size:16px;font-weight:650}
+  & small{display:block;font-size:12px;color:var(--dim)}
+  & #vHint{margin-top:5px}
+  & .vPrimary{flex:none;height:44px;min-width:145px;font-size:16px;padding:0 22px;display:flex;gap:18px;justify-content:center}
+  & .vPrimary:hover:not(:disabled){background:color-mix(in srgb,var(--accent),#fff 23%);color:var(--active)}
+  & #vJob{padding-top:28px;padding-bottom:0}
+  & .vJobInfo{font-size:19px}
+  & #vPercent{font-size:32px;color:var(--accent)}
+  & #vProgress{display:block;appearance:none;width:100%;height:7px;margin:19px 0}
+  & #vProgress::-webkit-progress-bar{background:#ffffff1a}
+  & #vProgress::-webkit-progress-value{background:var(--accent);transition:width .3s}
+  & #vDetail{color:var(--soft);overflow-wrap:anywhere}
+  & #vFile{margin-top:8px;overflow-wrap:anywhere;user-select:text}
+  & #vJob .videoFoot{margin:26px calc(-1 * var(--gutter)) 0}
+  & [data-error]{color:#ff977c!important}
+}
+#previewCard[data-theme="industry"] #videoDialog{
+  --well:#101213;--active:#161819;border-radius:2px;
+  & .vChoices{border-radius:2px}
+  & .vChoices button{border-radius:0}
+}
+@media (prefers-reduced-motion:no-preference){
+  #previewCard #videoDialog[open]{animation:videoEnter .21s cubic-bezier(.22,.8,.22,1)}
+  @keyframes videoEnter{from{opacity:.72;translate:0 10px}}
+}
+@media(max-width:1090px){#videoOpen span{display:none}}
+@media(max-width:705px){
+ #previewCard #videoDialog{
+  & .videoHead::after{display:none}
+  & .videoGrid{grid-template-columns:1fr;gap:15px;padding-block:16px}
+  & #videoPreview{max-width:285px;margin:auto}
+  & .videoSides{justify-content:center;gap:18px}
+  & .vFields{flex-wrap:wrap}
+  & .vFields>div{gap:5px}
+  & .vFields button{padding-inline:6px}
+  & .vTrimHead,& .videoFoot{flex-wrap:wrap;gap:10px}
+  & .videoFoot .vPrimary{min-width:120px}
+  & #vRange{width:166px}
+  & .videoPrefs>div{grid-template-columns:65px minmax(0,1fr)}
+  & .vChoices button{font-size:13px}
+ }
+}
+#previewCard #trackResults #resultVideo{height:32px;min-width:32px;padding-inline:.7em;font-size:.85em}
+#previewCard #resultVideo svg{width:16px;height:16px}
+@media(max-width:710px){#previewCard #resultVideo span{display:none}}
+@media(max-width:440px){
+ #previewCard #top:has(#videoOpen:not([hidden])) button{min-width:24px;padding-inline:2px}
+ #previewCard #top:has(#videoOpen:not([hidden])) #modes button{padding-inline:4px}
+}

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pygame as pg
 
-from .zones import center, locate
+from .zones import center, input_zone
 
 W, H = 1280, 900
 X, Y, R = W // 2, 398, 297
@@ -37,10 +37,7 @@ def point(z):
 
 
 def hit(x, y):
-    u, v = (x - X) / R, (y - Y) / R
-    if 1 < math.hypot(u, v) <= 1.145:
-        return "K" + str(int(math.atan2(u, -v) * 4 / math.pi % 8) + 1)
-    return locate(u, v)
+    return input_zone((x - X) / R, (y - Y) / R)
 
 
 def arc(s, c, r, a=0, b=8, width=1, scale=1):

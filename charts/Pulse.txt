@@ -1,5 +1,5 @@
 &title=Pulse Circuit
-&artist=Orbit Lab
+&artist=MAIVERSE
 &first=0.8
 &lv_1=3
 &inote_1=

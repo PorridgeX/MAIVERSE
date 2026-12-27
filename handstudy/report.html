@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAIVERSE · 手元学习复盘</title>
+<style>
+:root{color-scheme:dark;--ink:#eaf4ff;--soft:#afc3dc;--edge:#2d4058;--mint:#76efd0}
+*{box-sizing:border-box}body{margin:0;background:#08121e;color:var(--ink);font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:960px;margin:auto;padding:30px 4%}h1,h2,p{margin:0}h1{font-size:29px}h2{font-size:17px}
+small,p{color:var(--soft)}.brand{color:var(--mint);font-size:12px;letter-spacing:.15em}
+.controls,header,.split{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.controls{margin:16px 0}button,select{font:inherit;padding:7px 12px;max-width:100%;background:#122238;border:1px solid var(--edge);border-radius:7px;color:inherit}
+button:hover,select:hover{cursor:pointer;border-color:var(--mint)}a{color:var(--mint)}.card{border:1px solid var(--edge);background:#101f32;border-radius:14px;padding:20px}
+#num{color:var(--mint)}#readout{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:17px 0;border-block:1px solid var(--edge);margin:16px 0}
+strong{font-size:24px;display:block}i{font-style:normal}.L{color:#61baff}.R{color:#ff849a}
+#heat{display:grid;grid-template-columns:50px repeat(5,1fr);gap:5px;text-align:center;margin:12px 0;font-size:12px;color:var(--soft)}#heat i{background:#152841;border-radius:4px;min-height:23px;line-height:23px}
+#heat .focus{outline:2px solid #f8d277;color:#f8d277}#heat .focus b{color:#fff}input{width:100%;accent-color:var(--mint)}
+aside{margin-top:20px;font-size:13px}#summary{margin-top:10px}#filter{flex:1}#song{flex:2;min-width:160px}
+@media(max-width:560px){.card{padding:14px}main{padding-top:17px}strong{font-size:19px}#song{flex-basis:100%}#heat{grid-template-columns:32px repeat(5,1fr)}button{padding:6px 10px}h1{font-size:24px}}
+</style>
+<main>
+<header><div><div class="brand">MAIVERSE　/　IMITATION</div><h1>真人手元与网络分手</h1></div><span id="num"></span></header>
+<div class="controls"><select id="song" aria-label="选择录像"></select><select id="filter" aria-label="筛选击打"><option value="all">全部已标注击打</option><option value="cross" selected>只看跨侧</option><option value="fail">只看预测不同</option><option value="hard">跨侧且预测相同</option></select></div>
+<p id="summary"></p>
+<div class="controls"><button id="prev">← 上一个</button><small id="pos"></small><button id="next">下一个 →</button><input type="range" min="0" value="0" id="slider" aria-label="击打序号"></div>
+<div class="card" id="card">
+<div class="split"><h2 id="time"></h2><a id="link" target="_blank" rel="noreferrer">查看对应手元 ↗</a></div>
+<div id="readout"><div><small>录像标注</small><strong id="real"></strong></div><div><small>网络选择</small><strong id="guess"></strong></div><div><small>右手概率</small><strong id="chance"></strong></div></div>
+<h2>击打前后，盘面哪里出现了手套特征？</h2>
+<div id="heat"></div>
+<p>黄色框是本次目标，横向为相对击打时间。绿色越亮，黑手套的画面信号越强。圆点表示缺帧。暗背景、特效和手臂都可能干扰信号。</p>
+</div>
+<aside><p>跨侧指左手打 1 至 4 号或右手打 5 至 8 号。这里只比较网络的原始分手选择。游戏还会检查长按占手、移动时间和连扫，实际出手可能不同。录像链接从目标前约一秒开始。</p></aside>
+</main>
+<script>
+const songs=/*observations*/[], $=id=>document.getElementById(id)
+let list=[],song,index=0
+const correct=r=>(r.p>.5)===(r.truth==='R'),cross=r=>(r.key<=4)!==(r.truth==='R')
+for(const [i,s] of songs.entries())$('song').add(new Option(s.part+' · '+s.name,i))
+function select(){
+ song=songs[+$('song').value]
+ const a=song.rows,c=a.filter(cross)
+ $('summary').textContent='全曲标注中预测一致 '+a.filter(correct).length+' / '+a.length+'　·　跨侧一致 '+c.filter(correct).length+' / '+c.length
+ list=a.filter(r=>({all:true,cross:cross(r),fail:!correct(r),hard:correct(r)&&cross(r)})[$('filter').value])
+ $('slider').max=Math.max(0,list.length-1)
+ $('card').hidden=!list.length
+ for(const k of ['prev','next','slider'])$(k).disabled=!list.length
+ show(0)
+}
+function hand(id,side){$(id).textContent=side==='L'?'左手':'右手';$(id).className=side}
+function show(i){
+ if(!list.length){$('pos').textContent='暂无符合条件的标注';$('num').textContent='';return}
+ index=(i+list.length)%list.length;$('slider').value=index
+ const r=list[index];$('pos').textContent=(index+1)+' / '+list.length
+ $('num').textContent=correct(r)?'预测一致':'预测不同'
+ $('time').textContent=r.key+' 号位　谱面 '+r.chart.toFixed(3)+' s　录像 '+r.sec.toFixed(2)+' s'
+ $('link').href='https://www.bilibili.com/video/'+song.source+'/?t='+Math.max(0,Math.floor(r.sec-1))
+ hand('real',r.truth);hand('guess',r.p>.5?'R':'L');$('chance').textContent=(r.p*100).toFixed(1)+'%'
+ const heat=$('heat');heat.replaceChildren()
+ function cell(s){const el=document.createElement('i');el.textContent=s;heat.append(el);return el}
+ ;['ms','−160','−80','0','+80','+160'].forEach(cell)
+ for(let k=1;k<=8;k++){
+   cell(k+' 号')
+   r.motion.forEach((a,j)=>{
+     const el=cell(a?'':'·')
+     if(a) el.style.background='rgba(63,222,185,'+Math.min(.98,.04+a[k-1]*1.8)+')'
+     if(k===r.key&&j===2)el.className='focus'
+   })
+ }
+}
+$('prev').onclick=()=>show(index-1);$('next').onclick=()=>show(index+1)
+$('song').onchange=$('filter').onchange=select
+$('slider').oninput=e=>show(+e.target.value)
+document.addEventListener('keydown',e=>{if(['INPUT','SELECT'].includes(e.target.tagName))return
+ if(e.key==='ArrowRight')show(index+1);if(e.key==='ArrowLeft')show(index-1)})
+select()
+</script>
+</html>

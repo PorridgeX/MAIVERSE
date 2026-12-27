@@ -103,7 +103,8 @@ const OrbitHits=(()=>{
     return bank;
   }
 
-  const isGlide=ev=>ev.name==="slide_classic"||ev.name==="break_slide_start_classic";
+  const isGlide=ev=>HitAudio.layerOf(ev.name)==="glide";
+  const chartCue=ev=>HitAudio.layerOf(ev.name)!=="judge";
   const examples={
     tap:{kind:"tap"},ex:{kind:"tap",ex:true},hold:{kind:"hold",end:.43},
     touch:{kind:"touch"},touchhold:{kind:"touchhold",end:.95},
@@ -119,24 +120,28 @@ const OrbitHits=(()=>{
     break_slide_cheer_classic:"break_slide"
   };
   class Mixer{
-    constructor(ctx,files=[]){
+    constructor(ctx,files=[],samples=null){
       this.ctx=ctx;
       this.api=createHitAudio();
       this.custom=new Set();
       this.recent=new Map();
-      this.ready=this.load(files);
+      this.ready=this.load(files,samples);
     }
-    async load(files){
-      const ctx=this.ctx;
+    static async decode(ctx,files){
       const decoded=Object.create(null);
       await Promise.all(files.map(async name=>{
         try{
           const response=await fetch("sfx/"+name+".wav");
           if(!response.ok)return;
           decoded[name]=await ctx.decodeAudioData(await response.arrayBuffer());
-          this.custom.add(name);
         }catch{ /* Unreadable samples retain the built-in voice. */ }
       }));
+      return decoded;
+    }
+    async load(files,samples){
+      const ctx=this.ctx;
+      const decoded=samples||await Mixer.decode(ctx,files);
+      this.custom=new Set(Object.keys(decoded));
       this.decoded=decoded;
       const spare=new Set(Object.values(alternate));
       this.classic=createBank(ctx,Object.fromEntries(Object.entries(decoded).filter(([k])=>!spare.has(k))));
@@ -164,11 +169,11 @@ const OrbitHits=(()=>{
       }
       return true;
     }
-    configure(enabled,volume,channels={}){
+    configure(enabled,volume,channels={},layer="all"){
       const levels={};
       for(const [name,{enabled:on,volume:v}] of Object.entries(channels))
         levels[name]=on?v/100:0;
-      this.api.configure({enabled,volume,...levels});
+      this.api.configure({enabled,volume,...levels,layer});
     }
     stop(){
       this.api.stop();this.recent.clear();this.events=[];this.index=0;
@@ -185,13 +190,22 @@ const OrbitHits=(()=>{
       }
       this.api.trigger(ev,Math.max(now,when),speed,elapsed);
     }
+    // Natural one-shots (including custom glide WAVs) can outlast the chart.
+    endAt(ev){
+      if(!this.bank[ev.name])return ev.t;
+      if(ev.end===null||isGlide(ev)&&this.custom.has(this.sources[ev.name]))
+        return ev.t+this.bank[ev.name].duration;
+      return ev.end;
+    }
     overlaps(ev,time){
       if(isGlide(ev)&&this.custom.has(this.sources[ev.name]))return time<ev.t+this.bank[ev.name].duration*this.speed;
       return ev.end!==null&&time<ev.end;
     }
-    start(score,from,origin,auto,speed=1){
+    start(score,from,origin,scheduled,speed=1){
       this.speed=speed;
-      this.events=auto?score:score.filter(isGlide);
+      // Manual and replay judgments arrive later, but every mode already
+      // knows every answer click and slide launch before the first contact.
+      this.events=scheduled?score:score.filter(chartCue);
       this.origin=origin;
       this.index=0;
       while(this.index<this.events.length&&this.events[this.index].t<from-1e-6){
@@ -216,8 +230,7 @@ const OrbitHits=(()=>{
       const play=(id,end,t)=>{
         const n=notes[id];
         for(const ev of this.api.events([n])){
-          if(!this.api.audible(ev))continue;
-          if(isGlide(ev))continue; // The chart clock already launched the slide.
+          if(chartCue(ev)||!this.api.audible(ev))continue;
           if((ev.t>n.t)!==end)continue;
           if(Math.abs(t-(this.recent.get(ev.name)??-Infinity))<.001)continue;
           const key=ev.name+":"+Math.round(t*1000);
@@ -248,8 +261,8 @@ const OrbitHits=(()=>{
       }
     }
   }
-  function score(notes){
-    const events=HitAudio.events(notes);
+  function score(notes,hitTimes){
+    const events=HitAudio.events(notes,hitTimes);
     const ends=new Map();
     for(const n of notes)if(n.kind==="slide"){
       const key=Math.round(n.shoot*1e6)+":"+Number(n.br||false);

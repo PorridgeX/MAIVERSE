@@ -1,0 +1,339 @@
+/* Android-only overrides. The shared tablet skin keeps its own controls. */
+#boot,#scan{background:#181a1b;color:#f6f7f1;font-family:var(--sans,sans-serif)}
+#boot strong{font:675 34px/1 Outfit,sans-serif;letter-spacing:-.01em;text-transform:uppercase}
+#boot strong em{color:#ffe12c}
+#bootText{color:#c7ccc9}
+#boot::before,#scan::before{
+  width:53px;height:53px;border:none;border-radius:50%;
+  background:repeating-conic-gradient(#ffe12c 0deg 41deg,transparent 41deg 45deg);
+  mask-image:radial-gradient(circle,#000 0 12%,transparent 13% 30%,#000 31% 39%,transparent 40% 49%,#000 50%);
+  animation-duration:1.9s
+}
+#scan{border-radius:0;border-color:#777a78;border-top:3px solid #ffe12c}
+#previewCard #modes{display:flex}
+#previewCard #top{height:54px;gap:3px;padding-inline:7px;grid-template-columns:auto 1fr auto}
+#previewCard #top .rightTools{gap:1px}
+#previewCard #top #modes{justify-self:center;padding:3px;gap:2px}
+#previewCard #top #modes button{height:33px;padding-inline:12px;min-width:42px}
+#previewCard #top #toStart span,#previewCard #top #settings span,#previewCard .pickKeys,
+#previewCard #landing .homeCue,#previewCard #top #videoOpen{display:none}
+#previewCard #top .leftTools{padding-right:42px}
+#previewCard #lock{
+  position:absolute;top:8px;left:50px;right:auto;transform:none;width:36px;height:36px;
+  background:transparent;color:#eee
+}
+#previewCard.wide #lock{top:9px;left:auto;right:95px}
+#previewCard.wide :is(#lock,#rotateWide,#exitWide){
+  background:#121515bd;color:#eee;width:36px;height:36px;border-radius:2px
+}
+#previewCard.locked #lock{background:var(--accent);color:var(--active)}
+#previewCard:not(.spacious) .stageScore #recentTiming,
+#previewCard:not(.spacious) .stageScore #handGrades,
+#previewCard:not(.spacious) .stageScore #noteCounts{display:none}
+#previewCard:not(.spacious) .stageScore{
+  display:block;inset:10px auto auto 10px;padding:0;width:auto
+}
+#previewCard:not(.spacious) .stageScore .scoreHead{display:block}
+#previewCard:not(.spacious) .stageScore #achievementValue{font-size:19px;text-align:left}
+#previewCard #picker #folder{margin-left:auto;min-width:unset}
+#previewCard #landing #startImport{padding-inline:12px}
+/* The sheet gets the full viewport. Leave the lock accessible in immersive mode. */
+#previewCard:has(#trackResults:not([hidden])) > :is(#top,#bar),
+#previewCard:not(.wide):has(#trackResults:not([hidden])) > #lock{display:none}
+#previewCard.locked #trackResults{pointer-events:none}
+#previewCard #stageInfo:has(#resultOpen:not([hidden])){display:flex;left:12px;top:9px}
+#previewCard #stageInfo:has(#resultOpen:not([hidden])) > span{display:none}
+#previewCard:not(.tallStage):has(#resultOpen:not([hidden])) .stageScore{display:none}
+#previewCard #resultOpen{background:#191b1cdd}
+#previewCard[data-theme=industry].tallStage .stageScore #achievementValue{text-align:right}
+#previewCard #trackResults .resultHeader{padding-right:0}
+@container result (max-width:575px) or ((max-width:760px) and (min-height:530px)){
+  #previewCard[data-theme=industry] #trackResults .resultTrack{
+    --sleeve:clamp(58px,13cqh,90px);gap:calc(.34 * var(--sleeve))
+  }
+  #previewCard[data-theme=industry] #trackResults .resultTrack .pressing{
+    display:block;width:calc(.96 * var(--sleeve));left:calc(.25 * var(--sleeve));
+    top:calc(50% - .48 * var(--sleeve));border-width:2px;box-shadow:2px 4px 12px #0004
+  }
+  #previewCard[data-theme=industry] #trackResults .resultCaption{min-width:0}
+  #previewCard[data-fx] #trackResults #resultMode:before{display:block;width:2.9em}
+  #previewCard[data-fx] #trackResults #resultContours{inset:-4% 0 auto;width:100%;height:39%;opacity:.24}
+}
+@container result (max-width:575px) and (min-height:740px){
+  #previewCard[data-theme=industry] #trackResults .resultActions{flex-wrap:wrap}
+  #previewCard[data-theme=industry] #trackResults #timingReview{
+    display:flex;flex:1 0 100%;margin:0 0 .45em;font-size:.88em
+  }
+}
+@container result (min-width:576px) and (max-height:510px){
+  #previewCard #trackResults .resultSheet{
+    width:min(92%,217cqh);min-width:min(94%,635px);
+    --jacket:min(24cqw,46cqh);--base:clamp(11px,3.17cqh,14px);
+    --row:clamp(17px,6.2cqh,31px);--space:clamp(4px,1.8cqh,9px);column-gap:6cqw
+  }
+  #previewCard #trackResults .resultHeader{padding-bottom:.24em}
+  #previewCard #trackResults .resultMetrics{padding-block:.35em}
+  #previewCard #trackResults .resultNumber{font-size:clamp(32px,11.8cqh,58px)}
+  #previewCard #trackResults .resultActions{margin-top:.22em}
+  #previewCard[data-theme=industry] #trackResults .resultTrack .pressing{display:block}
+  #previewCard[data-theme=industry] #trackResults .resultCaption{margin-top:1.2em;padding:.77em .9em}
+  #previewCard[data-theme=industry] #trackResults #resultTitle{font-size:1.24em}
+}
+@container result (min-width:576px) and (max-height:355px){
+  #previewCard #trackResults .resultSheet{--row:clamp(16px,5.6cqh,20px);--space:4px}
+  #previewCard #trackResults .resultStats{gap:3px}
+  #previewCard #trackResults .resultLabel{font-size:.9em}
+  #previewCard #trackResults .resultMetrics{padding-block:.23em}
+  #previewCard #trackResults .resultActions button{height:31px}
+  #previewCard #trackResults .resultNumber{font-size:32px}
+  #previewCard #trackResults #resultRank{font-size:26px}
+}
+#previewCard.wide #trackResults .resultHeader{padding-right:127px}
+@media(max-width:710px){
+  #previewCard #top #modes button{padding-inline:7px;min-width:36px;font-size:13px}
+  #previewCard #top #modes button svg{display:none}
+  #previewCard #picker .pickHeader h2:after{display:none}
+  #previewCard #picker .pickHeader{gap:5px}
+  #previewCard #picker #matches{font-size:11px}
+  @media(max-width:599px),(min-height:511px){
+    #previewCard #bar :is(.centerTools,.endTools){grid-column:1}
+  }
+  #previewCard #bar .endTools{width:100%;justify-content:center}
+}
+@media(max-width:365px){
+  #previewCard #top #modes button{min-width:31px;padding-inline:5px;font-size:12px}
+  #previewCard #top .rightTools button{min-width:28px;width:28px}
+  #previewCard #picker #matches{display:none}
+  #previewCard #top .leftTools{padding-right:34px}
+  #previewCard #lock{left:45px}
+  #previewCard.wide #resultMode{display:none}
+}
+@media(max-height:510px){
+  #previewCard #top{height:46px}
+  #previewCard:not(.wide) #lock{top:5px}
+  #previewCard:not(.spacious) .stageScore{display:none}
+}
+@media(prefers-reduced-motion:reduce){#boot::before,#scan::before{animation:none}}
+
+/* Swiping the dial changes only the home artwork, never the open chart. */
+#previewCard[data-phone][data-fx] #landing{
+  & .startHero{touch-action:pan-y pinch-zoom}
+  @media(orientation:portrait) and (min-width:368px),(orientation:landscape) and (min-width:810px){
+    & .startActions #startLibrary svg:last-child{display:block;width:15px;height:15px;margin-left:19px}
+  }
+  & .quickSong.onDial{box-shadow:inset 0 -3px var(--accent)}
+  & .quickSong.onDial .quickIndex{color:var(--accent);-webkit-text-stroke-color:transparent}
+  & .quickSong.onDial:after{opacity:.48;filter:none}
+}
+@media (orientation:portrait) and (max-width:710px),(max-aspect-ratio:4/5){
+  #previewCard[data-phone][data-fx] #landing .startHero{
+    --dial-gap:clamp(164px,calc(111px + 16cqw),220px);
+    @media(min-width:711px){--dial-gap:clamp(220px,24vh,330px)}
+    & #instrument{height:calc(100% - var(--dial-gap))}
+    & #homeSleeve{
+      bottom:var(--dial-gap);clip-path:polygon(0 0,0 0,-48% 100%,0 100%)
+    }
+    & .homePrint{clip-path:polygon(0 0,86% 0,43% 100%,0 100%)}
+    & .homePrint img{left:0;width:86%;object-position:42% 35%}
+    & .homePrint:before{
+      background:radial-gradient(#0e111290 .75px,transparent 1px) 0 0/3.4px 3.4px,
+        linear-gradient(165deg,#11141433,transparent 29%,#141616fa 91%)
+    }
+    & .homePrint:after{clip-path:polygon(0 0,8% 0,0 19%,0 19%)}
+    & #homeSleeve:before{clip-path:polygon(87% 0,87.6% 0,44.6% 100%,44% 100%)}
+    & #homeSleeve:after{display:none}
+    & .homeCaption{left:5%;right:55%;bottom:7%;gap:6px}
+    & #homeTitle{font-size:clamp(16px,4.2vw,29px)}
+    & #homeRating{font-size:clamp(10px,2.6vw,15px)}
+    &:has(#instrument.hasLabel){
+      & #homeSleeve{clip-path:polygon(0 0,89% 0,46% 100%,0 100%)}
+      & #instrument{translate:16vw 0;scale:.7}
+    }
+  }
+}
+@media(orientation:landscape) and (max-height:510px){
+  #previewCard[data-theme=industry] #landing{
+    & .startShell{padding-block:7px 9px}
+    & .startHead{padding-bottom:6px}
+    & .startIdentity svg,& .startTools button{height:32px}
+    & .startIdentity svg{width:32px}
+    & .startHero{padding-left:1.8%;min-height:152px}
+    & .startHero h1{font-size:min(8.6cqw,15vh);margin:5px 0 14px}
+    & .startHero .eyebrow{font-size:9px}
+    & #instrument{inset:0 -6% auto auto;width:61%;height:100%}
+    & .startActions{gap:8px;flex-wrap:nowrap}
+    & .startActions button{height:36px;min-width:0;font-size:13px;gap:6px}
+    & .startActions #startLibrary,& .startActions #startImport{padding-inline:10px}
+    & #startLibrary svg:last-child{display:none}
+    & #startImport{background:var(--paper)}
+    & .quick{padding-top:4px}
+    & .quickTitle{margin-bottom:6px}
+    & .homeTabs button,& #shuffle,& #recentNav button{height:27px}
+    & #quickSongs{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+    & .quickArt{width:clamp(47px,15.5vh,72px)}
+    & .quickMeta{padding-block:4px;gap:1px}
+    & .quickMeta small{margin-top:1px}
+    & .quickIndex{display:none}
+    & #homeTitle{font-size:16px}
+  }
+}
+@media(orientation:landscape) and (max-width:710px){
+  #previewCard[data-theme=industry] #landing{
+    & .quickMeta>span,& .quickMeta .recentTag{display:none}
+    & #startImport svg{display:none}
+    & .startHero:before{clip-path:polygon(78% 0,95% 0,70% 100%,53% 100%)}
+    & .startActions button{font-size:12px}
+  }
+}
+
+/* Keep one real library and jacket transition in both orientations. */
+#previewCard[data-phone][data-theme=industry] #picker[open]{
+  width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;
+  & .pickKeys{display:none}
+  & .pickHeader{min-height:48px;padding:5px 12px;gap:8px}
+  & .filters{padding:9px 12px 0;gap:6px}
+  & .foldBar{padding:4px 10px}
+  & #songList{padding:4px 8px}
+  & .songRow{min-height:59px;padding:5px 7px}
+  & .songJacket{width:43px;height:43px}
+  & .badge{min-height:42px}
+  & .pickFoot{padding:3px 12px}
+  & .deckLabels{gap:7px;font-size:11px;margin-bottom:0}
+  & #deckLevel{padding:4px 7px}
+  & #deckVersion{font-size:10px}
+  & .deckInfo{gap:4px}
+  @media(max-width:1079px),(max-height:579px){
+    & .deckCredit{display:none}
+    & #deckArtist{font-size:12px}
+    & #deckTitle{font-size:17px;-webkit-line-clamp:1}
+    & #openSelection{height:38px;margin-top:10px;padding-inline:12px;font-size:14px}
+  }
+  @media(min-width:680px) and (min-height:300px){
+    grid-template-columns:clamp(156px,24vw,410px) minmax(0,1fr);
+    & .filters{display:flex;flex-wrap:nowrap}
+    & .filters .query{min-width:96px;flex:1.5}
+    & .filters select,& .filters #version{flex:1;min-width:0;max-width:20%;padding-inline:4px}
+    @media(max-width:1079px),(max-height:579px){
+      & #selectionPanel{--deck-pad:clamp(12px,2vw,24px);padding-block:12px}
+      & .deckIndex{font-size:10px;gap:5px}
+      & .deckIndex i{width:18px;height:8px}
+      & #deckArtwork{width:min(75%,calc(100dvh - 245px),35vh);margin-block:16px}
+      & .filters :is(select,.query){height:33px;font-size:12px}
+      & .songName{font-size:14px}
+      & .songVersion{display:none}
+    }
+    @media(max-height:360px){
+      & .deckIndex{display:none}
+      & #deckArtwork{margin:4px 0 12px;width:min(70%,30vh)}
+      & .deckInfo{margin:0}
+      & #openSelection{height:32px;margin-top:7px}
+    }
+  }
+  @media(max-width:679px){
+    display:flex;flex-direction:column;
+    & .filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+    & .filters .query{grid-column:1/-1;min-width:0}
+    & .filters select,& .filters #version{width:100%;max-width:100%}
+    & .foldBar{gap:2px}
+    & .pickHeader h2:after{display:none}
+    @media(min-height:600px){
+      & #selectionPanel{
+        --cover:clamp(52px,7.3vh,77px);display:grid;flex:none;align-items:center;
+        grid-template-columns:calc(1.44 * var(--cover)) minmax(0,1fr) 42px;
+        padding:13px 14px;gap:10px
+      }
+      & #selectionPanel.empty{display:none}
+      & #selectionPanel:before{inset:0;width:calc(1.64 * var(--cover));mask-image:none}
+      & .deckPrint{mask-image:linear-gradient(100deg,black,transparent 85%)}
+      & .deckIndex{display:none}
+      & #deckArtwork{width:var(--cover);margin:0}
+      & #deckArtwork:after{inset:-4px}
+      & .deckInfo{margin:0;gap:2px}
+      & #openSelection{font-size:0;margin:0;height:42px;justify-content:center;gap:0;padding:0}
+      & #openSelection svg{width:22px;height:22px}
+    }
+    @media(max-height:445px){
+      & .filters{display:flex;flex-wrap:nowrap;gap:4px}
+      & .filters .query{min-width:100px;flex:1.5}
+      & .filters select,& .filters #version{flex:1;min-width:0}
+    }
+  }
+}
+
+@media(min-width:600px) and (orientation:landscape){
+  #previewCard[data-phone] #bar{
+    grid-template-columns:minmax(0,1fr) 46% minmax(0,1fr);padding:5px 8px;gap:6px;
+    & #track{padding:0}
+    & :is(.centerTools,.endTools){grid-area:auto}
+    & .sliders{grid-template-columns:38px minmax(32px,1fr);gap:1px 5px;margin:0}
+    & #library{position:static;padding-inline:5px;font-size:12px}
+    @media(max-width:740px){& #designer,& #library svg{display:none}}
+    @media(max-width:675px){& #cover{display:none}}
+  }
+}
+/* Side rails are sized by the actual play area, excluding the transport. */
+#previewCard[data-phone].spacious{
+  --play-height:calc(100vw - var(--rail) * 2);
+  --side-width:min(calc(var(--rail) * .72),278px);
+  /* The outer rails have their own layers. Skip rasterizing hidden pixels
+     under them, retaining the same field scale and device pixel density. */
+  & #stage #ring{width:calc(var(--play-height) + 6px)}
+  & #wing{width:var(--side-width)}
+  & .stageScore{
+    display:grid;width:var(--side-width);font-size:clamp(10px,calc(var(--play-height)*.038),17px);
+    --row-gap:clamp(2px,calc(var(--play-height)*.016),11px);
+    --block-gap:clamp(6px,calc(var(--play-height)*.025),16px)
+  }
+  & .stageScore #achievementValue{font-size:clamp(20px,min(calc(var(--rail)*.135),calc(var(--play-height)*.085)),45px)}
+  & .stageScore #noteCounts dt svg,& #achievementLabel:before{display:block}
+  &.wide .stageScore{
+    top:calc(50% + 19px);
+    font-size:clamp(10px,min(calc(var(--play-height)*.034),calc(var(--rail)*.052)),17px);
+    --row-gap:clamp(2px,calc(var(--play-height)*.014),10px)
+  }
+  @media(max-height:350px){
+    &:not(.wide) .stageScore{--row-gap:1px;--block-gap:4px}
+    &:not(.wide) .stageScore #achievementValue{font-size:18px}
+    &[data-theme=industry]:not(.wide) #wing .sleeveStage{width:min(64%,var(--play-height) * .30);margin-bottom:8px}
+    &:not(.wide) #wing .wingCaption{margin-bottom:8px}
+    &:not(.wide) #wing #wingLevel{margin:4px 0}
+    &:not(.wide) #wing #deckMeter{height:9px}
+    &.wide .stageScore{--block-gap:5px;--row-gap:3px}
+  }
+  &[data-theme=industry]{
+    & #wing .sleeveStage{width:min(71%,var(--play-height) * .38);margin:0 0 11px}
+    & .wingCaption{margin-bottom:11px;font-size:10px}
+    & #wingTitle{font-size:clamp(14px,calc(var(--play-height)*.054),25px);-webkit-line-clamp:1}
+    & #wingArtist{margin-top:3px;font-size:clamp(11px,calc(var(--play-height)*.033),15px)}
+    & #wingLevel{font-size:clamp(10px,calc(var(--play-height)*.032),14px);margin:7px 0 4px;padding:3px 6px}
+    & #wingProgress{margin-bottom:5px}
+    & .wingMeta{font-size:clamp(10px,calc(var(--play-height)*.031),14px)}
+    & #deckMeter{display:block;width:100%;height:clamp(12px,calc(var(--play-height)*.045),32px);opacity:.82;margin:0 0 3px}
+    & #recentTiming{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+      margin-top:var(--block-gap);color:#a8afab;font:700 clamp(9px,calc(var(--play-height)*.027),13px)/1 var(--sans)}
+    & #hitStrip{display:block;width:100%;height:1.5em;margin-bottom:2px}
+    & .stageScore dt{font-size:.88em;gap:.55em}
+    @media(max-height:376px){
+      &:not(.wide) #recentTiming{display:none}
+    }
+    @media(max-height:335px){
+      &.wide #recentTiming{display:none}
+    }
+  }
+}
+#previewCard[data-phone][data-theme=industry].tallStage{
+  & #stage #ring{width:100%}
+  & .stageScore .scoreHead{display:flex}
+  & .stageScore #handGrades{display:flex}
+  & .stageScore #noteCounts{display:grid}
+  &.wide .stageScore{top:55px}
+}
+#previewCard[data-phone][data-fx] #trackResults{
+  & .recordDust{display:block;width:min(8cqw,12cqh);pointer-events:none}
+  @container result (max-width:575px) or ((max-width:760px) and (min-height:530px)){
+    & .recordDust{width:8cqw;height:25%}
+  }
+  @container result (min-width:761px){
+    & .resultTrack:before{display:block}
+  }
+}

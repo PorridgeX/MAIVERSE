@@ -1,4 +1,4 @@
-"""Orbit Lab desktop client. No network services or global keyboard hooks."""
+"""MAIVERSE desktop client. No network services or global keyboard hooks."""
 
 import os
 
@@ -6,7 +6,6 @@ os.environ["PYGAME_HIDE_SUPPORT_PROMPT"] = "1"
 import argparse
 import math
 from array import array
-from datetime import datetime
 from pathlib import Path
 from time import perf_counter
 
@@ -15,7 +14,7 @@ import pygame as pg
 from orbit.chart import fields, levels, read
 from orbit.engine import Env
 from orbit.library import music
-from orbit.replay import Stream, demo, load, save
+from orbit.replay import Stream, demo, load
 from orbit.view import BARS, BUTTONS, FIELD, INNER, ROW, SLIDER, STAGE, H, View, W, hit
 from simulate import DEFAULT
 
@@ -23,7 +22,7 @@ ROOT = Path(__file__).parent.resolve()
 MODES = ("手动", "演示", "回放")
 
 
-def choose(replay):
+def choose():
     import tkinter as tk
     from tkinter.filedialog import askopenfilename
 
@@ -33,11 +32,9 @@ def choose(replay):
     try:
         return askopenfilename(
             parent=root,
-            title="打开回放" if replay else "打开 Simai 谱面",
-            initialdir=ROOT / ("replays" if replay else "charts"),
-            filetypes=[("Orbit", "*.json")]
-            if replay
-            else [("Simai", "*.txt *.simai"), ("All", "*.*")],
+            title="打开 Simai 谱面",
+            initialdir=ROOT / "charts",
+            filetypes=[("Simai", "*.txt *.simai"), ("All", "*.*")],
         )
     finally:
         root.destroy()
@@ -132,7 +129,7 @@ class App:
         except pg.error as e:
             self.alert(e)
         pg.display.set_caption(
-            "Orbit Lab  ·  圆盘预览  ·  " + chart.title + "  /  " + chart.difficulty
+            "MAIVERSE  ·  圆盘预览  ·  " + chart.title + "  /  " + chart.difficulty
         )
 
     def restart(self, run=True):
@@ -193,10 +190,10 @@ class App:
             if self.running:
                 self.audio.tick(self.env, events)
 
-    def open(self, path=None, replay=False):
+    def open(self, path=None):
         if self.running:
             self.toggle()
-        path = path or choose(replay)
+        path = path or choose()
         if not path:
             return
         if str(path).lower().endswith(".json"):
@@ -222,13 +219,6 @@ class App:
             self.mode_change()
         elif k == pg.K_F2:
             self.open()
-        elif k == pg.K_F3:
-            self.open(replay=True)
-        elif k == pg.K_F4:
-            (ROOT / "replays").mkdir(exist_ok=True)
-            path = ROOT / "replays" / datetime.now().strftime("%Y%m%d-%H%M%S-%f.json")
-            save(self.env, path)
-            self.alert("已保存  " + path.name)
         elif k == pg.K_F11:
             self.full = not self.full
         elif k == pg.K_F1:
@@ -284,7 +274,6 @@ class App:
                 "start": pg.K_RETURN,
                 "open": pg.K_F2,
                 "auto": pg.K_TAB,
-                "save": pg.K_F4,
                 "full": pg.K_F11,
                 "mute": pg.K_m,
                 "prev": pg.K_LEFT,
@@ -329,7 +318,7 @@ class App:
         )
         msg = self.message if perf_counter() < self.until else ""
         if not msg and self.env.time >= self.env.stop:
-            msg = f"已结束    最高连击 {self.env.best}    ·    Enter 重玩    F4 保存回放"
+            msg = f"已结束    最高连击 {self.env.best}    ·    Enter 重玩"
         self.view.draw(s, self.env, MODES[self.mode], status, msg, self.audio.muted, self.hover)
 
 

@@ -9,7 +9,7 @@ body #previewCard{width:100vw;min-width:0;height:100vh;height:100dvh}
 @keyframes orbitLoad{to{transform:rotate(360deg)}}
 #scan{background:#1d2036;padding:30px 38px;border-radius:20px;border:1px solid #ae9ef138}
 #scan::backdrop{background:#060819ac}
-#previewCard .menuWrap,#startExpand,#keyGuide,#previewCard #exitWide,#prefs label:has(#keys){display:none}
+#previewCard #open,#startExpand,#keyGuide,#previewCard #exitWide,#prefs label:has(#keys){display:none}
 #previewCard.wide #exitWide{display:grid;place-items:center;position:absolute;right:52px;top:9px;z-index:4;color:#fff;background:#11162999}
 #previewCard #folder{font-size:13px;color:var(--accent);padding:0 5px;white-space:nowrap}
 #previewCard #startImport{white-space:nowrap}

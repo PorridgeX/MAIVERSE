@@ -1,0 +1,20 @@
+MAIVERSE  /  Windows x64
+
+完整解压到有写入权限的目录，双击 MAIVERSE.exe。
+无需安装 Python。请保留系统中的 Microsoft Edge 或 Google Chrome。
+使用“导入谱面”打开 maidata.txt，也可以把歌曲按目录放在 charts 中，在曲库里刷新。
+例如 charts\歌曲名\maidata.txt，音乐 track.mp3 和封面 bg.jpg 与谱面放在同一目录。
+安装包只附带 Pulse Circuit 练习谱。歌曲和曲绘由玩家自行提供。
+
+Enter  播放或暂停      F6  切换 AI      F11  全屏
+[  和  ]  标记视频片段的起点和终点      Ctrl + E  导出视频
+导出的视频保存在 exports 目录。不要从压缩包中直接运行程序。
+
+需要 iPad 时，在同一可信局域网双击 MAIVERSE-iPad.cmd，使用 iPad 扫码打开。
+请勿公开分享二维码和访问地址。关闭服务窗口即可停止共享。
+更新时把自己添加的歌曲、设置和导出视频留好，解压新版到其他目录再迁移。
+
+项目与反馈   https://github.com/PorridgeX/MAIVERSE
+视频编码使用 imageio-ffmpeg 提供的 FFmpeg 发行包。
+https://github.com/imageio/imageio-ffmpeg
+https://ffmpeg.org/

@@ -27,6 +27,12 @@ Thumbs.db
 !/research/oc/**
 /research/oc/**/__pycache__/
 /backups/
+/exports/
+/apk/
+*.p12
+*.jks
+*.keystore
+/00-交接说明.md
 /player-settings.json
 /player-recent.json
 /library-index.json

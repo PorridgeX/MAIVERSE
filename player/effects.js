@@ -4,8 +4,17 @@
 const VisualEffects=(()=>{
   const images={},unit=49,quarter=Math.PI/2;
   let tracks,loaded=false;
+  // CP / P2,P3 / G1,G2,G3 / GOOD / MISS use the engine's final score.
+  const tones=[
+    {label:"PERFECT", ink:"#74350b", edge:"#ffb400", main:"#fff56c", core:"#ffffc8", count:5},
+    {label:"PERFECT", ink:"#85340a", edge:"#ff9300", main:"#ffcf20", core:"#fff9ae", count:5},
+    {label:"GREAT", ink:"#78154c", edge:"#fa1c75", main:"#ff66b8", core:"#ffe2f8", count:4},
+    {label:"GOOD", ink:"#065444", edge:"#00ba69", main:"#49f58d", core:"#d6ffdd", count:3},
+    {label:"MISS", ink:"#232636", edge:"#71798f", main:"#acb5c9", core:"#edf0fa"}
+  ];
+  const toneFor=g=>tones[g===0?0:g<=2?1:g<=5?2:g-3];
   const paths=["hit_ball","hit_effect_star_1","hit_effect_star_2","firework"];
-  const ready=Promise.all([
+  const ready=!document.documentElement.hasAttribute("data-hit-effects") ? Promise.resolve() : Promise.all([
     fetch("effects/curves.json").then(response=>response.json()).then(data=>{tracks=data;}),
     ...paths.map(async name=>{
       const img=new Image();img.src="effects/"+name+".png";
@@ -22,7 +31,12 @@ const VisualEffects=(()=>{
       c.fillStyle=color;c.fillRect(0,0,img.width,img.height);
       return canvas;
     }
-    images.touch=tint(images.hit_effect_star_2,"#fbc605");
+    for(const color of tones.slice(0,4)){
+      const cp=color===tones[0];
+      color.big=tint(images.hit_effect_star_2,cp?"#fbc605":color.main);
+      color.small=cp?images.hit_effect_star_1:tint(images.hit_effect_star_1,color.core);
+      color.flash=cp?images.hit_ball:tint(images.hit_ball,color.main);
+    }
     const [from,to]=tracks.particles[1].color;
     images.sparks=Array.from({length:12},(_,i)=>tint(images.hit_effect_star_2,
       "rgb("+from.map((v,k)=>Math.round(v+(to[k]-v)*i/11)).join(",")+")"));
@@ -43,11 +57,11 @@ const VisualEffects=(()=>{
   function draw(c,img,w,h=w){
     if(w>.01)c.drawImage(img,-w/2,-h/2,w,h);
   }
-  function light(c,scale,alpha){
-    c.save();c.globalAlpha*=alpha;draw(c,images.hit_ball,542*unit/100*scale);c.restore();
+  function light(c,scale,alpha,color){
+    c.save();c.globalAlpha*=alpha;draw(c,color.flash,542*unit/100*scale);c.restore();
   }
   // Cache the soft outline once. Only the placement and scale change per hit.
-  function outline(star){
+  function outline(star,tone){
     const tile=document.createElement("canvas");
     tile.width=tile.height=192;
     const c=tile.getContext("2d",{willReadFrequently:true}), count=star?10:6;
@@ -59,8 +73,10 @@ const VisualEffects=(()=>{
       c.lineTo(r*Math.cos(a),r*Math.sin(a));
     }
     c.closePath();
-    for(const [width,color] of [[32,"#ffb4000d"],[22,"#ffd1251a"],[15,"#ffdd283e"],
-      [10,"#ffed4e85"],[6,"#fff56cee"],[3,"#ffffc8ee"]]){
+    const {edge,main,core}=tone;
+    const [outer,mid,inner]=tone===tones[0]?["#ffd125","#ffdd28","#ffed4e"]:[edge,main,main];
+    for(const [width,color] of [[32,edge+"0d"],[22,outer+"1a"],[15,mid+"3e"],
+      [10,inner+"85"],[6,main+"ee"],[3,core+"ee"]]){
       c.lineWidth=width;c.strokeStyle=color;c.stroke();
     }
     // Preblur the small tiles once; dense chords should not blur a full frame.
@@ -75,7 +91,10 @@ const VisualEffects=(()=>{
     }
     return frames;
   }
-  const hexagon=outline(false),star=outline(true);
+  for(const tone of tones.slice(0,4)){
+    tone.hexagon=outline(false,tone);
+    tone.star=outline(true,tone);
+  }
   // In local key coordinates: outermost offset, bend on the way home,
   // starting and final radii, rotation and time of maximum separation.
   const outlines=[
@@ -90,22 +109,25 @@ const VisualEffects=(()=>{
     const u=Math.min(1,Math.max(0,t));
     return u*u*(3-2*u);
   }
-  function outlineBurst(c,age,br,visual,outer,size){
+  function outlineBurst(c,age,br,visual,outer,size,tone){
     const p=age/burstLife(br);
     if(p>=1)return;
     // Local X follows the tangent of the judgment ring. Spread the centers
     // along it without stretching the hexagons or the stars themselves.
     const spread=outer ? 1.5 : 1;
     const scale=(outer ? 1.2 : 1)*(br ? 1.2 : 1);
-    const tiles=br?star:hexagon;
+    const tiles=br?tone.star:tone.hexagon;
     const blur=smooth((p-.56)/.4);
     const tile=tiles[Math.round(blur*(tiles.length-1))];
-    if(visual && age<.12)light(c,.6*curve(tracks.tapLight,age*2),.3*curve(tracks.tapAlpha,age*2));
+    if(visual && age<.12)light(c,.6*curve(tracks.tapLight,age*2),.3*curve(tracks.tapAlpha,age*2),tone);
     // At large note sizes, move the burst inward as it opens to keep the
     // outer tips inside the playfield. The initial flash stays on the key.
     if(outer && size>1)c.translate(0,34*(size-1)/size*smooth(p/.18));
     c.globalAlpha*=1-smooth((p-.60)/.40);
     for(const shape of outlines){
+      // Retain the central outline and opposite satellites even on GOOD.
+      if(tone.count<5 && shape===outlines[4])continue;
+      if(tone.count<4 && shape===outlines[2])continue;
       const launch=1-Math.max(0,1-p/shape.peak)**3;
       const home=smooth((p-shape.peak)/(.96-shape.peak));
       const reach=launch*(1-home), bend=4*home*(1-home);
@@ -117,10 +139,10 @@ const VisualEffects=(()=>{
       c.restore();
     }
   }
-  function touchBurst(c,age){
+  function touchBurst(c,age,tone){
     const a=tracks.touch;
     const size=curve(a.scale,age)*unit/100;
-    const big=images.touch,small=images.hit_effect_star_1;
+    const big=tone.big,small=tone.small;
     // The outer layer follows the two position tracks. The inner layer has
     // fixed radii, a 45-degree offset, and half the parent scale.
     for(let ring=0;ring<2;ring++){
@@ -191,14 +213,75 @@ const VisualEffects=(()=>{
     if(n.br||!n.kind.startsWith("touch"))return burstLife(n.br);
     return visual ? .5 : ClassicTouch.duration(n,true);
   }
-  function impact(c,n,xy,age,size,release,angle,visual=loaded){
+  // A pair of ivory glints at the leading edge of a critical hit.
+  function critical(c,age,reach){
+    if(age>=.18)return;
+    const p=age/.18;
+    c.save();
+    c.globalAlpha*=1-smooth(p);
+    for(const side of [-1,1]){
+      const x=side*reach*(.55+.55*Math.sqrt(p)), y=side*5;
+      const r=7-3*p;
+      c.beginPath();c.moveTo(x,y-r);
+      for(const [a,b] of [[1,0],[0,1],[-1,0],[0,-1]])c.quadraticCurveTo(x,y,x+a*r*.75,y+b*r);
+      c.fillStyle="#fff";c.strokeStyle="#ffd431";c.lineWidth=1.8;c.stroke();c.fill();
+    }
+    c.restore();
+  }
+  // A miss leaves a broken, falling ring. It never launches firework particles.
+  function miss(c,xy,age,size,angle){
+    const p=age/.42;
+    if(p<0||p>=1)return;
+    const tone=tones[4],r=17+10*smooth(p*2);
+    c.save();c.translate(...xy);c.scale(size,size);
+    c.globalAlpha*=1-smooth((p-.44)/.56);
+    c.lineCap="round";c.lineJoin="round";
+    c.beginPath();
+    for(let j=0;j<6;j++){
+      const a=angle+j*Math.PI/3+p*(j%2 ? .32 : -.32);
+      const dy=(j%2?9:19)*p*p;
+      c.moveTo(r*Math.cos(a),dy+r*Math.sin(a));
+      c.arc(0,dy,r,a,a+.76-.42*p);
+    }
+    const d=6+2*(1-smooth(p*4)),dy=9*p*p;
+    c.moveTo(-d,dy-d);c.lineTo(d,dy+d);
+    c.moveTo(-d,dy+d);c.lineTo(d,dy-d);
+    for(const [width,color] of [[6,tone.ink],[3,tone.main],[1,tone.core]]){
+      c.lineWidth=width;c.strokeStyle=color;c.stroke();
+    }
+    c.restore();
+  }
+  // Subtle directional feedback for a low slide grade, without a tap burst.
+  function slideCue(c,n,xy,age,size,tone){
+    if(age>=.32)return;
+    c.save();c.translate(...xy);c.rotate(n.exitAngle??0);c.scale(size,size);
+    c.globalAlpha*=1-smooth(age/.32);
+    c.lineJoin="round";c.lineCap="round";
+    c.beginPath();
+    for(const off of [-22,-11]){
+      const x=off+14*smooth(age/.19);
+      c.moveTo(x-7,-10);c.lineTo(x,0);c.lineTo(x-7,10);
+    }
+    for(const [width,color] of [[8,tone.ink],[5,tone.main],[1.5,tone.core]]){
+      c.lineWidth=width;c.strokeStyle=color;c.stroke();
+    }
+    c.restore();
+  }
+  function impact(c,n,xy,age,size,release,angle,visual=loaded,result=0){
     if(age<0 || age>=duration(n,visual))return;
-    const touch=n.kind.startsWith("touch");
+    const touch=n.kind.startsWith("touch"),tone=toneFor(result);
     if(touch&&!visual){
       c.save();c.rotate(angle);
-      ClassicTouch.impact(c,n,[0,-Math.hypot(...xy)],age,size,release);
+      ClassicTouch.impact(c,n,[0,-Math.hypot(...xy)],age,size,release,result?tone:null);
       c.restore();
-      if(!n.br)return;
+      if(!n.br){
+        if(result===0){
+          c.save();c.translate(...xy);c.scale(size,size);c.rotate(angle);
+          critical(c,age,36);
+          c.restore();
+        }
+        return;
+      }
     }
     c.save();
     if(visual&&n.firework){
@@ -210,12 +293,13 @@ const VisualEffects=(()=>{
       firework(c,age,seed,n.fireworkGap);
     }
     c.scale(size,size);c.rotate(angle);
-    if(!touch||n.br)outlineBurst(c,age,n.br,visual,!touch,size);
+    if(!touch||n.br)outlineBurst(c,age,n.br,visual,!touch,size,tone);
     else if(age<.5){
-      if(n.kind==="touch")ClassicTouch.tapAccent(c,n,age);
-      touchBurst(c,age);
+      if(n.kind==="touch")ClassicTouch.tapAccent(c,n,age,result?tone:null);
+      touchBurst(c,age,tone);
     }
+    if(result===0)critical(c,age,touch?36:49);
     c.restore();
   }
-  return {ready,get loaded(){return loaded;},duration,impact};
+  return {ready,get loaded(){return loaded;},duration,impact,miss,slideCue,toneFor};
 })();

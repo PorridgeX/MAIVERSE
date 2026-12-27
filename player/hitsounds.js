@@ -1,4 +1,4 @@
-// Orbit Lab adaptation of OrbitChart ui/hitsounds.js @ be39fdcce3e72888ae7a94fcf34ece2ca09b30b2.
+// MAIVERSE adaptation of OrbitChart ui/hitsounds.js @ be39fdcce3e72888ae7a94fcf34ece2ca09b30b2.
 // Adds channel gains and routes merged chord contacts through the loudest enabled channel.
 "use strict";
 // AudioBuffers can be reused across contexts at the same sample rate. Live playback
@@ -22,6 +22,7 @@ function createHitAudio() {
   const defaults = {
     enabled: true,
     volume: 85,
+    layer: "all",
     tap: 1, judge: 1, ex: 1, hold: 1, touch: 1, touchhold: 1, slide: 1,
     break: 1, breakslide: 1, firework: 1, preview: 1,
   };
@@ -37,7 +38,16 @@ function createHitAudio() {
   function forgetVoice(entry) {
     if (latest.get(entry.slot) === entry) latest.delete(entry.slot);
   }
-  function busGain(routes, settings) {
+  function layerOf(name) {
+    if (name === "answer_classic") return "answer";
+    if (name === "slide_classic" || name === "break_slide_start_classic") return "glide";
+    return "judge";
+  }
+  function included(layer, settings) {
+    return layer === "preview" || settings.layer === "all" || settings.layer === layer;
+  }
+  function busGain({ layer, routes }, settings) {
+    if (!included(layer, settings)) return 0;
     return Math.max(
       0,
       ...Object.entries(routes).map(([key, gain]) =>
@@ -46,7 +56,10 @@ function createHitAudio() {
     );
   }
   function busFor(ev) {
-    const key = ev.routes ? JSON.stringify(ev.routes) : ev.group;
+    // TOUCH can carry both an answer and a judgment. BREAK SLIDE has
+    // a glide and a completion. Keep their live gains independent.
+    const layer = ev.group === "preview" ? "preview" : layerOf(ev.name);
+    const key = layer + "/" + (ev.routes ? JSON.stringify(ev.routes) : ev.group);
     if (!groups[key]) {
       const node = ctx.createGain(),
         routes = {};
@@ -54,9 +67,10 @@ function createHitAudio() {
         for (const [group, level] of Object.entries(ev.routes))
           routes[group] = level / ev.level;
       } else routes[ev.group] = 1;
-      node.gain.value = busGain(routes, prefs);
+      const bus = { node, routes, layer };
+      node.gain.value = busGain(bus, prefs);
       node.connect(mix);
-      groups[key] = { node, routes };
+      groups[key] = bus;
     }
     return groups[key];
   }
@@ -79,20 +93,23 @@ function createHitAudio() {
     prefs = { ...defaults, ...next };
     if (!master) return;
     const now = ctx.currentTime;
-    function gain(node, value) {
-      node.gain.cancelScheduledValues(now);
-      node.gain.setTargetAtTime(value, now, 0.002);
-    }
     setVolume(false);
-    for (const bus of Object.values(groups))
-      gain(bus.node, busGain(bus.routes, prefs));
+    for (const bus of Object.values(groups)) {
+      const gain = bus.node.gain, value = busGain(bus, prefs);
+      gain.cancelScheduledValues(now);
+      // Isolate the next attack immediately, including queued one-shots
+      // closer than the normal two-millisecond volume smoothing interval.
+      if (included(bus.layer, old) !== included(bus.layer, prefs))
+        gain.setValueAtTime(value, now);
+      else gain.setTargetAtTime(value, now, 0.002);
+    }
     for (const v of voices) {
       if (
         v.at < now &&
         !v.sustain &&
         prefs.enabled &&
-        busGain(v.bus.routes, prefs) > 0 &&
-        (!old.enabled || !busGain(v.bus.routes, old))
+        busGain(v.bus, prefs) > 0 &&
+        (!old.enabled || !busGain(v.bus, old))
       ) {
         try {
           v.node.stop(now);
@@ -152,7 +169,7 @@ function createHitAudio() {
     );
     return loading;
   }
-  function events(notes) {
+  function events(notes, hitTimes) {
     const unique = new Map();
     function add(t, name, group, level = 1, end = null) {
       const key = Math.round(t * 1000000) + "/" + name;
@@ -168,41 +185,44 @@ function createHitAudio() {
         if (end !== null) old.end = Math.max(old.end ?? end, end);
       }
     }
-    for (const n of notes) {
+    for (const [i, n] of notes.entries()) {
+      // Null marks a missed judgment. It never removes a chart cue.
+      const [hit, end] = hitTimes ? hitTimes[i] : [n.t, n.end];
       if (n.kind === "slide") {
         add(
           n.shoot,
           n.br ? "break_slide_start_classic" : "slide_classic",
           n.br ? "breakslide" : "slide",
         );
-        if (n.br) {
-          add(n.end, "break_slide_judge_classic", "breakslide");
-          add(n.end, "break_slide_cheer_classic", "breakslide");
+        if (n.br && end != null) {
+          add(end, "break_slide_judge_classic", "breakslide");
+          add(end, "break_slide_cheer_classic", "breakslide");
         }
         continue;
       }
       const inner = n.kind.startsWith("touch");
-      const group = n.br ? "break" :
-        inner || n.kind === "hold" ? n.kind : n.ex ? "ex" : "tap";
-      // The guide marks the written beat once, regardless of which family carries it.
-      add(n.t, "answer_classic", group);
-      if (n.br) {
-        add(n.t, "break_judge_classic", group);
-        add(n.t, "break_cheer_classic", group);
-      } else if (inner) {
-        add(n.t, "touch_classic", group);
-      } else if (n.ex) {
-        add(n.t, "judge_ex_classic", "ex");
-      } else {
-        add(n.t, "judge_classic", "judge");
+      // Answer cues belong to the written rhythm. Merge chords by chart
+      // time even when the actual contacts are split, early, late or absent.
+      const answer = inner ? n.kind : n.kind === "hold" ? "hold" : "tap";
+      add(n.t, "answer_classic", answer);
+      if (n.end > n.t) add(n.end, "answer_classic", answer);
+      if (hit != null) {
+        if (n.br) {
+          add(hit, "break_judge_classic", "break");
+          add(hit, "break_cheer_classic", "break");
+        } else if (inner) {
+          add(hit, "touch_classic", n.kind);
+        } else if (n.ex) {
+          add(hit, "judge_ex_classic", "ex");
+        } else {
+          add(hit, "judge_classic", "judge");
+        }
+        if (n.kind === "touchhold" && n.end > n.t && end > hit)
+          add(hit, "touch_Hold_riser", "touchhold", 0.75, end);
       }
-      if (n.kind === "touchhold" && n.end > n.t)
-        add(n.t, "touch_Hold_riser", group, 0.75, n.end);
-      if (n.end > n.t) {
-        add(n.end, "answer_classic", group);
-        if (n.kind === "hold") add(n.end, "judge_classic", "judge");
-      }
-      if (n.firework) add(n.end, "touch_hanabi", "firework");
+      if (end == null) continue;
+      if (n.kind === "hold" && n.end > n.t) add(end, "judge_classic", "judge");
+      if (n.firework) add(end, "touch_hanabi", "firework");
     }
     return [...unique.values()].sort((a, b) => a.t - b.t);
   }
@@ -263,8 +283,12 @@ function createHitAudio() {
     voices.clear();
   }
   function audible(ev) {
-    return prefs.enabled && busGain(ev.routes || { [ev.group]: 1 }, prefs) > 0;
+    const layer = ev.group === "preview" ? "preview" : layerOf(ev.name);
+    return prefs.enabled && busGain({ layer, routes: ev.routes || { [ev.group]: 1 } }, prefs) > 0;
   }
-  return { load, configure, events, trigger, stop, defaults, audible };
+  function active() {
+    return voices.size > 0;
+  }
+  return { load, configure, events, trigger, stop, defaults, audible, active, layerOf };
 }
 const HitAudio = createHitAudio();

@@ -19,9 +19,11 @@ from websockets.exceptions import ConnectionClosed
 from websockets.http11 import Response
 from websockets.sync.server import serve
 
+from orbit.hand_policy import JACK_STYLES
 from orbit.library import AUDIO_TYPES, artwork, song_info
 from orbit.player import DEFAULT, OC, ROOT, UI, Session, modules
 from orbit.replay import load
+from orbit.video import VideoExport
 
 SAMPLES = frozenset(
     """
@@ -40,7 +42,10 @@ class LocalPlayer:
     address = ("127.0.0.1", 0)
     decode_message = staticmethod(json.loads)
 
-    def __init__(self, session, settings_path=None, *, landing=False):
+    def __init__(self, session, settings_path=None, *, landing=False, rendering=False):
+        self.rendering = rendering
+        self._render_block = None
+        self.export = VideoExport(ROOT / "exports") if type(self) is LocalPlayer and not rendering else None
         self.landing = landing
         self.recents_path = settings_path.with_name("player-recent.json") if settings_path else None
         self.home_covers = {}
@@ -55,14 +60,27 @@ class LocalPlayer:
                 name: UI / name
                 for name in (
                     "index.html",
+                    "maiverse.svg",
                     "client.js",
+                    "export.js",
+                    "export.css",
                     "landing.css",
                     "landing.js",
                     "library.js",
                     "client.css",
+                    "score.css",
+                    "industry.css",
+                    "fonts/outfit-latin-wght-normal.woff2",
+                    "fonts/outfit-OFL.txt",
+                    "identity.css",
+                    "mode-entry.css",
+                    "identity.js",
+                    "kinetic.js",
+                    "kinetic.css",
                     "hits.js",
                     "hitsounds.js",
                     "skin.js",
+                    "maiverse.js",
                     "touch.js",
                     "effects.js",
                     "render.js",
@@ -82,7 +100,8 @@ class LocalPlayer:
             "firework.png",
             "Knob.png",
         ):
-            self.assets["effects/" + asset] = effects / asset
+            if (effects / asset).is_file():
+                self.assets["effects/" + asset] = effects / asset
         # The count-in is shared by all packs, independent of the note mixer.
         rim = ROOT / "sfx" / "count-in-rim.wav"
         if rim.is_file() and not rim.is_symlink():
@@ -98,7 +117,8 @@ class LocalPlayer:
             self.connect,
             *self.address,
             process_request=self.request,
-            max_size=65536,
+            # Only the private export window sends compressed media blocks.
+            max_size=16 * 1024 * 1024 if rendering else 65536,
             compression=None,
             open_timeout=60,
         )
@@ -132,6 +152,8 @@ class LocalPlayer:
             {
                 ".js": "application/javascript",
                 ".css": "text/css",
+                ".woff2": "font/woff2",
+                ".svg": "image/svg+xml",
                 ".html": "text/html; charset=utf-8",
             }.get(file.suffix.lower())
             or AUDIO_TYPES.get(file.suffix[1:].lower())
@@ -153,7 +175,19 @@ class LocalPlayer:
         return Response(200, "OK", headers, body)
 
     def asset_bytes(self, name, file):
-        return file.read_bytes()
+        data = file.read_bytes()
+        if name == "index.html":
+            if "skin/tap.png" in self.assets:
+                data = data.replace(b"<html ", b"<html data-classic ", 1)
+            if "effects/curves.json" in self.assets:
+                data = data.replace(b"<html ", b"<html data-hit-effects ", 1)
+        # These two pinned overlays draw labels into an offscreen canvas,
+        # which cannot inherit the player's CSS. Keep the upstream files intact.
+        if name == "sensors.js":
+            return data.replace(b'600 12px "Segoe UI", sans-serif', b"620 12px Outfit,sans-serif")
+        if name == "hands.js":
+            return data.replace(b"bold 8px Arial", b"750 8px Outfit,sans-serif")
+        return data
 
     def recent_songs(self):
         if self.recents_path:
@@ -351,8 +385,15 @@ class LocalPlayer:
             "labels",
             "judgeText",
             "showRate",
+            "limitMotion",
+            "handTrails",
+            "visualFX",
         }
         choices = {
+            "jackStyle": JACK_STYLES,
+            "uiTheme": {"industry", "classic"},
+            "noteSkin": {"maiverse", "classic"},
+            "hitLayer": {"all", "answer", "judge"},
             "skin": {"classic", "vector"},
             "effects": {"visual", "vector"},
             "center": {"combo", "up", "down", "off"},
@@ -368,10 +409,27 @@ class LocalPlayer:
             "speed": (0.5, 2),
             "flow": (1, 10.25),
             "touch": (0, 10.25),
+            "slideTiming": (-1, 1),
         }
         keys = switches | ranges.keys() | choices.keys()
         # Accept a complete pre-calibration configuration, preserving the extra fields.
         extra = {"muted": False, "noteVolume": 100, "audioOffset": 0, "judgeOffset": 0}
+        if isinstance(values, dict) and "hitLayer" not in values:
+            values = {**values, "hitLayer": self.read_settings().get("hitLayer", "all")}
+        if isinstance(values, dict) and "noteSkin" not in values:
+            values = {**values, "noteSkin": self.read_settings().get("noteSkin", "maiverse")}
+        if isinstance(values, dict) and "uiTheme" not in values:
+            values = {**values, "uiTheme": self.read_settings().get("uiTheme", "industry")}
+        if isinstance(values, dict) and "limitMotion" not in values:
+            values = {**values, "limitMotion": self.read_settings().get("limitMotion", True)}
+        if isinstance(values, dict) and "visualFX" not in values:
+            values = {**values, "visualFX": self.read_settings().get("visualFX", True)}
+        if isinstance(values, dict) and "handTrails" not in values:
+            values = {**values, "handTrails": self.read_settings().get("handTrails", False)}
+        if isinstance(values, dict) and "jackStyle" not in values:
+            values = {**values, "jackStyle": self.read_settings().get("jackStyle", "auto")}
+        if isinstance(values, dict) and "slideTiming" not in values:
+            values = {**values, "slideTiming": self.read_settings().get("slideTiming", 0.1)}
         if isinstance(values, dict) and "speed" not in values:
             values = {**values, "speed": self.read_settings().get("speed", 1)}
         if isinstance(values, dict) and "countIn" not in values:
@@ -406,17 +464,31 @@ class LocalPlayer:
         self.write_json(self.settings_path, {**values, "settingsVersion": 3})
         return {}
 
+    def take_render_block(self, size):
+        """The private renderer waits for our acknowledgement before sending more."""
+        block, self._render_block = self._render_block, None
+        if block is None or len(block) != size:
+            raise RuntimeError("导出数据传输不完整")
+        return block
+
     def connect(self, ws):
         if not self.active.acquire(timeout=1.5):
             ws.close(1008, "Already open")
             return
         try:
-            self.session.reset(self.session.data.get("initial", "auto"))
+            settings = self.read_settings()
+            style = settings.get("jackStyle")
+            self.session.reset(self.session.data.get("initial", "auto"),
+                               style if style in JACK_STYLES else "auto",
+                               limit_motion=settings.get("limitMotion") is not False)
             ws.send(
                 json.dumps(
                     {
                         **self.session.info(),
-                        "settings": self.read_settings(),
+                        # The iPad subclass only accepts manual and auto restarts.
+                        "aiAvailable": type(self) is LocalPlayer,
+                        "exportAvailable": self.export is not None,
+                        "settings": settings,
                         "samples": self.samples,
                         "landing": self.landing_data() if self.landing else None,
                     },
@@ -425,8 +497,22 @@ class LocalPlayer:
             )
             for request in ws:
                 try:
+                    if self.rendering and isinstance(request, bytes):
+                        if self._render_block is not None:
+                            raise ValueError("上一段导出数据尚未读取")
+                        self._render_block = request
+                        ws.send(str(len(request)))
+                        continue
                     msg = self.decode_message(request)
-                    if msg["op"] == "settings":
+                    if msg["op"] == "video" and self.export is not None:
+                        result = self.export.request(msg, self.session, LocalPlayer)
+                    elif msg["op"] == "renderTicks" and self.rendering:
+                        # Only the isolated movie renderer advances in batches.
+                        times = msg["times"]
+                        if not isinstance(times, list) or not 1 <= len(times) <= 120:
+                            raise ValueError("无效的视频帧序列")
+                        result = [self.session.handle({"op": "tick", "t": t}) for t in times]
+                    elif msg["op"] == "settings":
                         result = self.save_settings(msg["values"], msg.get("previous"))
                     elif msg["op"] == "landing":
                         self.landing = True
@@ -459,6 +545,8 @@ class LocalPlayer:
         return self
 
     def __exit__(self, *args):
+        if self.export is not None:
+            self.export.close()
         self.server.shutdown()
         self.thread.join(timeout=2)
 
@@ -501,22 +589,25 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--demo", action="store_true")
     mode.add_argument("--manual", action="store_true")
+    mode.add_argument("--ai", action="store_true", help="Use AI hands with live input judgments")
+    parser.add_argument("--video-hands", action="store_true", help="Use experimental video-trained key choices in AI mode")
     parser.add_argument("--fullscreen", action="store_true")
     parser.add_argument("--replay")
     a = parser.parse_args()
     path = a.chart or DEFAULT
-    landing = not (a.chart or a.replay or a.level or a.demo or a.manual or a.fullscreen)
-    session = Session(path, a.level)
+    landing = not (
+        a.chart or a.replay or a.level or a.demo or a.manual or a.fullscreen or (a.ai and not a.library)
+    )
+    session = Session(path, a.level, video_hands=a.video_hands)
     if a.replay:
         session.replay = load(session.env, a.replay)
-    session.data.update(
-        initial="replay" if a.replay else "manual" if a.manual else "auto", wide=a.fullscreen
-    )
+    initial = "replay" if a.replay else "manual" if a.manual else "ai" if a.ai else "auto"
+    session.data.update(initial=initial, wide=a.fullscreen)
     with LocalPlayer(session, ROOT / "player-settings.json", landing=landing) as server:
         if a.chart:
             server.remember_song()
         open_player(server.url)
-        while server.active.locked() or time.monotonic() < server.expires:
+        while server.active.locked() or time.monotonic() < server.expires or server.export.running:
             time.sleep(0.5)
 
 
@@ -528,4 +619,4 @@ if __name__ == "__main__":
         logging.getLogger(__name__).exception("Player startup")
         import tkinter.messagebox
 
-        tkinter.messagebox.showerror("Orbit Lab", str(e))
+        tkinter.messagebox.showerror("MAIVERSE", str(e))

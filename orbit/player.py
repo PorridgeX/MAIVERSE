@@ -1,11 +1,10 @@
-"""Map Orbit Lab's authoritative note IDs and replay state to OrbitChart Canvas."""
+"""Map MAIVERSE's authoritative note IDs and replay state to OrbitChart Canvas."""
 
 import hashlib
 import json
 import math
 import sys
-from collections import Counter
-from datetime import datetime
+from collections import Counter, OrderedDict
 from functools import lru_cache
 from pathlib import Path
 
@@ -23,13 +22,17 @@ from .library import (
     song_name,
     write_index,
 )
-from .replay import Stream, demo, load, save
+from .palms import FAN_GRIP, FINGER_OFFSETS, OFFSETS
+from .replay import Stream, demo
 from .sensors import boundaries
 from .zones import center
 
-ROOT = Path(__file__).resolve().parents[1]
-OC = ROOT / "research" / "oc"
-UI = ROOT / "player"
+# A portable Windows build keeps code and immutable UI files in _internal.
+# The user's library, settings and exports live beside MAIVERSE.exe.
+RESOURCES = Path(__file__).resolve().parents[1]
+ROOT = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else RESOURCES
+OC = RESOURCES / "research" / "oc"
+UI = RESOURCES / "player"
 DEFAULT = ROOT / "charts" / "Pulse.txt"
 
 
@@ -90,6 +93,26 @@ def rail_sections(shape):
     return tuple(zip(times, info.arrow_segments[1:], strict=True))
 
 
+def display_meters(text):
+    """Optional visual meter map. Offsets count quarter notes from the chart origin."""
+    if not text or len(text) > 4096:
+        return []
+    meters = []
+    try:
+        for item in text.split(","):
+            start, _, signature = item.rpartition(":")
+            beat = float(start) if start else 0
+            count, unit = map(int, signature.split("/"))
+            if not (0 <= beat <= 1e6 and 1 <= count <= 16 and unit in (1, 2, 4, 8, 16)):
+                return []
+            if (not meters and beat != 0) or (meters and beat <= meters[-1][0]):
+                return []
+            meters.append((beat, count, unit))
+    except ValueError:
+        return []
+    return meters
+
+
 def payload(env):
     lib = modules()
     chart = env.chart
@@ -140,6 +163,9 @@ def payload(env):
         rows.append(r)
     return {
         "notes": rows,
+        "palmOffsets": OFFSETS,
+        "fingerOffsets": FINGER_OFFSETS,
+        "fanGrip": FAN_GRIP,
         "paths": paths,
         "railSections": sections,
         "boundaries": boundaries(),
@@ -152,6 +178,28 @@ def payload(env):
         # The ceiling of the falling readout, before a tick reports the live value.
         "ceiling": 101 if env.breaks else 100,
     }
+
+
+def ai_hit_times(chart, actions, *, skip=True):
+    """Replay the planned contacts once on a private clock for Web Audio.
+
+    Index by note ID. A missing attack or release is silent. The live
+    judge, partial scores, replay log and visible hands stay at play time.
+    """
+    preview = Env(chart, skip=skip, record=False)
+    Stream(actions).play(preview, preview.stop)
+    times = [[None, None] for _ in preview.notes]
+    for result in preview.results:
+        i = result["id"]
+        n, s = preview.notes[i], preview.states[i]
+        hit = result["ms"] / 1000 if s.result < 7 else None
+        if "hold" in n.kind:
+            if s.head is not None and s.head < 7:
+                times[i][0] = (n.t + s.dt) / 1000
+        elif not n.paths:
+            times[i][0] = hit
+        times[i][1] = hit
+    return times
 
 
 class JudgeFeed:
@@ -206,7 +254,9 @@ class JudgeFeed:
 
 
 class Session:
-    def __init__(self, path=DEFAULT, level=None):
+    def __init__(self, path=DEFAULT, level=None, *, video_hands=False):
+        self.video_hands = video_hands
+        self._recent_plans = OrderedDict()
         self.extras = []
         self.covers = {}
         self.index_root = ROOT
@@ -218,6 +268,18 @@ class Session:
             self.library, self.entries, self.covers = cached
             self.library.append(DEFAULT)
         self.choose(path, level)
+
+    def for_export(self):
+        """Share immutable chart assets and cached plans, never the live judge."""
+        from copy import copy
+
+        session = copy(self)
+        session.data = dict(self.data, initial="auto", wide=False)
+        session.env = Env(self.env.chart, skip=self.env.skip, record=False)
+        session._recent_plans = self._recent_plans.copy()
+        session.replay = session.ai_plan = session.ai_hits = None
+        session.reset("auto")
+        return session
 
     def scan(self):
         paths = sorted((self.index_root / "charts").glob("*/maidata.txt")) + [DEFAULT]
@@ -273,6 +335,8 @@ class Session:
         data.update(
             title=info["title"],
             clockCount=count if 0 <= count <= 1024 else 4,
+            beatOrigin=float(meta.get("first") or 0),
+            meters=display_meters(meta.get(f"meter_{chart.difficulty}") or meta.get("meter")),
             artist=info["artist"] or meta.get("artist", ""),
             des=meta.get("des_" + chart.difficulty) or meta.get("des", ""),
             levels=info["ratings"],
@@ -283,17 +347,48 @@ class Session:
             cover=bool(self.image),
         )
         self.data, self.env, self.path = data, env, path
+        self._chart_source = source
         self.replay = None
+        self.ai_plan = None
+        self.ai_hits = None
+        self.jack_style = "auto"
+        self.limit_motion = True
         self.reset("manual")
 
-    def reset(self, mode):
+    def reset(self, mode, jack_style=None, limit_motion=None):
         if mode == "replay" and self.replay is None:
             raise ValueError("请先打开回放文件")
+        if limit_motion is not None and type(limit_motion) is not bool:
+            raise ValueError("动作限制需要开关值")
+        limited = self.limit_motion if limit_motion is None else limit_motion
+        if mode == "ai":
+            from .hands import plan_hands
+
+            # Keep the last few complete plans together with their original hit times.
+            # Exact chart text catches edits, including a difficulty from a second file.
+            # No disk cache, background planning or reuse of a previous judge's state.
+            style = self.jack_style if jack_style is None else jack_style
+            key = (self._chart_source, self.env.chart.difficulty, self.env.start, self.env.skip,
+                   style, limited, self.video_hands)
+            if key not in self._recent_plans:
+                plan = plan_hands(self.env.chart, self.env.start, jack_style=style,
+                                  video_hands=self.video_hands, limit_motion=limited)
+                hits = ai_hit_times(self.env.chart, plan.actions, skip=self.env.skip)
+                self._recent_plans[key] = plan, hits
+                if len(self._recent_plans) > 4:
+                    self._recent_plans.popitem(last=False)
+            self._recent_plans.move_to_end(key)
+            self.ai_plan, self.ai_hits = self._recent_plans[key]
+            self.jack_style = style
+            self.limit_motion = limited
         self.mode = mode
         self.env.reset()
-        self.stream = Stream(
-            demo(self.env.chart) if mode == "auto" else self.replay if mode == "replay" else []
-        )
+        if mode == "ai":
+            self.stream = Stream(self.ai_plan.actions)
+        elif mode == "auto":
+            self.stream = Stream(demo(self.env.chart))
+        else:
+            self.stream = Stream(self.replay if mode == "replay" else [])
         self.feed = JudgeFeed()
 
     def advance(self, ms, held=None):
@@ -305,8 +400,18 @@ class Session:
             events = self.stream.play(e, ms)
         return self.feed.packet(e, events)
 
+    def ai_payload(self):
+        # Cache the sound timeline and the hand paths as one unit on seek.
+        return dict(aiHands=self.ai_plan.tracks, aiHits=self.ai_hits,
+                    jackStyle=self.jack_style, limitMotion=self.limit_motion)
+
     def info(self):
-        return {"chart": self.data, "mode": self.mode}
+        data = {"chart": self.data, "mode": self.mode}
+        if self.video_hands:
+            data["videoHands"] = True
+        if self.mode == "ai":
+            data.update(self.ai_payload())
+        return data
 
     def handle(self, msg):
         cmd = msg["op"]
@@ -323,8 +428,12 @@ class Session:
             events = Stream(history).play(env, target)
             return dict(reset=True, mode=self.mode, **self.feed.packet(env, events))
         if cmd == "restart":
-            self.reset(msg["mode"])
-            return dict(reset=True, mode=self.mode, **self.advance(float(msg["t"]) * 1000))
+            old_plan = self.ai_plan
+            self.reset(msg["mode"], msg.get("jackStyle"), msg.get("limitMotion"))
+            data = dict(reset=True, mode=self.mode, **self.advance(float(msg["t"]) * 1000))
+            if self.mode == "ai" and (old_plan is not self.ai_plan or not msg.get("reuseHands")):
+                data.update(self.ai_payload())
+            return data
         if cmd == "catalog":
             return self.refresh_library(refresh=bool(msg.get("refresh")))
         if cmd == "song":
@@ -333,7 +442,7 @@ class Session:
                 raise ValueError("该谱面已不在曲库中")
             self.choose(self.library[index], msg.get("level"))
             return self.info()
-        if cmd in ("open", "replay"):
+        if cmd == "open":
             from tkinter import Tk, filedialog
 
             root = Tk()
@@ -342,25 +451,14 @@ class Session:
             try:
                 path = filedialog.askopenfilename(
                     parent=root,
-                    initialdir=ROOT / ("charts" if cmd == "open" else "replays"),
-                    filetypes=[("Simai", "*.txt *.simai")]
-                    if cmd == "open"
-                    else [("Replay", "*.json")],
+                    title="导入谱面",
+                    initialdir=ROOT / "charts",
+                    filetypes=[("Simai", "*.txt *.simai")],
                 )
             finally:
                 root.destroy()
             if not path:
                 return {"cancel": True}
-            if cmd == "open":
-                self.choose(path)
-                return self.info()
-            self.replay = load(self.env, path)
-            self.reset("replay")
-            return dict(reset=True, mode=self.mode, **self.advance(self.env.start))
-        if cmd == "save":
-            root = ROOT / "replays"
-            root.mkdir(exist_ok=True)
-            path = root / datetime.now().strftime("%Y%m%d-%H%M%S-%f.json")
-            save(self.env, path)
-            return {"saved": path.name}
+            self.choose(path)
+            return self.info()
         raise ValueError("未知动作")

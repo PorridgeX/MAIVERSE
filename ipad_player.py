@@ -97,7 +97,7 @@ class TabletPlayer(LocalPlayer):
     def asset_bytes(self, name, file):
         # Keep the desktop and APK entry points independent of the tablet shell.
         if name == "index.html":
-            html = file.read_text(encoding="utf8")
+            html = super().asset_bytes(name, file).decode("utf8")
             html = html.replace('initial-scale=1', 'initial-scale=1,viewport-fit=cover')
             html = html.replace("</head>", """
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -175,12 +175,12 @@ def window():
 
     root = tk.Tk()
     root.withdraw()
-    root.title("Orbit Lab · iPad")
+    root.title("MAIVERSE · iPad")
     root.configure(bg="#111526")
     root.resizable(False, False)
     networks = interfaces()
     if not networks:
-        messagebox.showerror("Orbit Lab", "找不到局域网地址，请先把电脑和 iPad 连接到同一台路由器。")
+        messagebox.showerror("MAIVERSE", "找不到局域网地址，请先把电脑和 iPad 连接到同一台路由器。")
         return
     server = None
 
@@ -193,7 +193,7 @@ def window():
                          font=("Microsoft YaHei UI", 10), padx=13, pady=7,
                          bg="#c1afff" if active else "#292d46", fg="#18142b" if active else "#eeeaff")
 
-    label("Orbit Lab   /   iPad", 18).grid(row=0, column=0, sticky="w", padx=24, pady=20)
+    label("MAIVERSE   /   iPad", 18).grid(row=0, column=0, sticky="w", padx=24, pady=20)
     status = label("正在启动…", 10, "#92ecdf")
     status.grid(row=0, column=1, sticky="e", padx=24)
     qr = label("", 10)
@@ -233,9 +233,9 @@ def window():
             server.__enter__()
         except OSError as e:
             if getattr(e, "winerror", None) == 10048:
-                messagebox.showinfo("Orbit Lab", "端口 8765 已在使用，请检查是否已打开 iPad 服务窗口。")
+                messagebox.showinfo("MAIVERSE", "端口 8765 已在使用，请检查是否已打开 iPad 服务窗口。")
             else:
-                messagebox.showerror("Orbit Lab", str(e))
+                messagebox.showerror("MAIVERSE", str(e))
             root.destroy()
             return
         link.set(server.url)
@@ -272,4 +272,4 @@ if __name__ == "__main__":
         from tkinter import messagebox
         logging.basicConfig(filename=ROOT / "ipad-error.log", encoding="utf8")
         logging.exception("Tablet server")
-        messagebox.showerror("Orbit Lab", str(exc))
+        messagebox.showerror("MAIVERSE", str(exc))

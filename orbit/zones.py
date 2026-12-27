@@ -14,6 +14,7 @@ ZONES = tuple(
 )
 KEYS = tuple(ring("K", i) for i in range(1, 9))
 ACTIONS = ZONES + KEYS
+BUTTON_RADIUS = 1.145
 
 
 def center(z):
@@ -40,12 +41,20 @@ def locate(x, y):
     return ring("A" if r >= 0.606 else "B", int(u) + 1)
 
 
+def input_zone(x, y):
+    """A single fingertip can operate either the touch panel or a physical button."""
+    if 1 < hypot(x, y) <= BUTTON_RADIUS:
+        return ring("K", int(atan2(x, -y) * 4 / pi % 8) + 1)
+    return locate(x, y)
+
+
 def fingers(points):
-    """Union of (x,y) or (x,y,radius) contacts with disk sampling."""
+    """Union of contacts. Only the screen uses disk sampling, not the buttons."""
     result = set()
     for x, y, *rest in points:
-        result.add(locate(x, y))
-        if rest and rest[0] > 0:
+        zone = input_zone(x, y)
+        result.add(zone)
+        if zone and zone not in KEYS and rest and rest[0] > 0:
             for r in (rest[0] * 0.5, rest[0]):
                 for i in range(16):
                     result.add(locate(x + r * sin(i * pi / 8), y + r * cos(i * pi / 8)))

@@ -1,0 +1,115 @@
+/* Only while the first hand plan is in flight. Keep it independent of playback. */
+#previewCard #handPreparation{
+  position:absolute;inset:0;z-index:3;display:grid;place-items:center;
+  cursor:wait;container:planner / size;overflow:hidden;
+  background:#151718;color:#f5f6f0;font-family:var(--sans)
+}
+#handPreparation .planPrint{
+  position:absolute;inset:0;
+  background:linear-gradient(#fafaf509 1px,transparent 1px),linear-gradient(90deg,#fafaf509 1px,transparent 1px);
+  background-size:clamp(24px,5.2cqh,58px) clamp(24px,5.2cqh,58px)
+}
+#handPreparation .planPrint:before{
+  content:"";position:absolute;inset:0 0 0 29%;background:var(--sleeve-art,none) center 40% / cover;
+  filter:grayscale(1);opacity:.46;mask-image:linear-gradient(110deg,transparent 22%,#000 90%)
+}
+#handPreparation .planPrint:after{
+  content:"";position:absolute;inset:0;
+  background:radial-gradient(#0e0f10 1px,transparent 1.6px) 0 0/4px 4px;
+  mask-image:linear-gradient(115deg,transparent 42%,#000 88%)
+}
+#handPreparation .planLayout{
+  position:relative;isolation:isolate;display:flex;justify-content:space-between;align-items:center;
+  font-size:min(.76cqw,1.44cqh,16px);width:100em
+}
+#handPreparation .planLayout:before{
+  content:"";position:absolute;z-index:-1;inset:-100cqh 17% -100cqh 63%;transform:skewX(-30deg);
+  background:linear-gradient(90deg,transparent calc(100% - 1em),#17191922 0),var(--accent);
+  box-shadow:1em 0 #151718,1.16em 0 var(--accent)
+}
+#handPreparation .planCopy{width:35em;min-width:0}
+#handPreparation .planTrack{
+  display:flex;align-items:center;gap:.8em;
+  font:640 max(13px,1.92em)/1.45 var(--sans);letter-spacing:.04em
+}
+#handPreparation .planTrack:after{content:"";width:3em;height:2px;background:#a6aaa6}
+#handPreparation .planTrack svg{width:1.78em;height:1.18em;stroke-width:3;color:var(--accent)}
+#handPreparation #planTitle{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#handPreparation .planHeading{display:flex;align-items:center;gap:2.8em;margin:2.6em 0 2em}
+#handPreparation #planMode{font:680 16.5em/.83 var(--sans);letter-spacing:-.02em;margin-left:-.025em}
+#handPreparation.longMode #planMode{font-size:5.4em;letter-spacing:0;line-height:1.4}
+#handPreparation .planHeading svg{width:8.2em;height:auto;stroke:none;fill:var(--accent)}
+#handPreparation .planStatus{
+  font:640 max(14px,2.65em)/1.5 var(--sans);letter-spacing:.12em
+}
+#handPreparation .planMeter{
+  display:flex;align-items:center;gap:1.5em;margin-top:3.15em;
+  color:#cbcfcb;white-space:nowrap
+}
+#handPreparation .planMeter span{font:650 max(10px,1.32em)/1 var(--sans);letter-spacing:.11em}
+#handPreparation .planMeter b{color:var(--accent);font-weight:720}
+#handPreparation .planMeter svg{
+  flex:1;min-width:0;height:max(14px,2.25em);stroke:var(--accent);stroke-width:3.4;stroke-linecap:butt
+}
+
+/* The fingertip is the local origin of each arm. Hand, key and strike share a clock. */
+#previewCard #handPreparation .planDeck{
+  width:54em;height:auto;stroke:none;stroke-linecap:butt;stroke-linejoin:miter;color:#f2f3ec;
+  --beat:1.36s
+}
+#handPreparation .planArm{fill:currentColor}
+#handPreparation :is(.planIndex,.planPulse){transform-box:fill-box;transform-origin:center}
+#handPreparation .planPress{fill:#f2f3ec;color:#191b1b}
+#handPreparation .planPress.planRight{fill:var(--accent)}
+#handPreparation .planPulse{fill:none;stroke:currentColor;stroke-width:3;opacity:0}
+#previewCard #modes:has(#ai[aria-busy]) [aria-pressed=true]:not(#ai){color:var(--soft);background:transparent}
+#previewCard #modes #ai[aria-busy]{
+  color:var(--accent);box-shadow:inset 0 -2px currentColor;background:#ffffff0d;opacity:1;cursor:wait
+}
+/* On a short landscape stage, size the deck to the height without shrinking the text column. */
+@container planner (aspect-ratio >= 1/1) and ((width < 550px) or (height < 290px)){
+  #handPreparation .planLayout{
+    --deck:min(45cqw,82cqh);width:auto;gap:min(5cqw,32px);font-size:min(.95cqw,1.5cqh)
+  }
+  #handPreparation .planLayout:before{left:auto;right:calc(var(--deck)*.3);width:calc(var(--deck)*.4)}
+  #handPreparation .planCopy{width:max(37em,130px)}
+  #handPreparation .planStatus{font-size:14px;letter-spacing:.06em}
+  #handPreparation .planTrack:after{display:none}
+  #handPreparation.longMode #planMode{font-size:max(16px,5.4em)}
+  #previewCard #handPreparation .planDeck{width:var(--deck)}
+}
+@container planner (aspect-ratio < 1/1){
+  #handPreparation .planLayout{font-size:min(1.65cqw,.98cqh,13px);flex-direction:column-reverse;gap:3em;width:54em}
+  #handPreparation .planLayout:before{inset:-100cqh 35% auto 35%;height:calc(100cqh + 26em);transform-origin:bottom}
+  #handPreparation .planCopy{width:45em}
+  #handPreparation .planHeading{gap:2em;margin:1.8em 0 1.2em}
+  #handPreparation #planMode{font-size:11em}
+  #handPreparation .planStatus{font-size:max(15px,3.2em)}
+  #handPreparation .planMeter{margin-top:1.8em}
+  #handPreparation .planPrint:before{inset:0;mask-image:linear-gradient(#000,transparent 72%)}
+}
+@media(prefers-reduced-motion:no-preference){
+  #handPreparation{animation:planVeil .17s ease-out}
+  #handPreparation .planLayout:before{animation:planSlice .38s var(--spring,ease-out)}
+  #handPreparation .planCopy{animation:planCopy .32s ease-out}
+  #handPreparation .planDeck{animation:planDeck .4s var(--spring,ease-out)}
+  #handPreparation .planIndex{animation:planIndex 24s linear infinite}
+  #handPreparation .planArm{--lift:-7px;animation:planTap var(--beat) ease-in-out infinite}
+  #handPreparation .planPulse{animation:planPulse var(--beat) ease-out infinite}
+  #handPreparation .planPress{animation:planPress var(--beat) ease-out infinite}
+  #handPreparation .planRight{--lift:12px;animation-delay:calc(var(--beat)*-.5)}
+  #handPreparation #planSweep rect{animation:planScan 1.85s infinite linear}
+  #handPreparation .planHeading path{animation:planAdvance 1.2s ease-in-out infinite}
+  #handPreparation .planHeading path:nth-child(2){animation-delay:.13s}
+  #handPreparation .planHeading path:nth-child(3){animation-delay:.26s}
+  @keyframes planVeil{from{opacity:.22}}
+  @keyframes planSlice{from{translate:15em 0;opacity:0}}
+  @keyframes planCopy{from{translate:-2.6em 0;opacity:0}}
+  @keyframes planDeck{from{transform:rotate(8deg) scale(.91);opacity:.1}}
+  @keyframes planIndex{to{transform:rotate(360deg)}}
+  @keyframes planTap{0%,9%,100%{transform:none}40%,80%{transform:translate(var(--lift),21px)}}
+  @keyframes planPulse{0%{transform:scale(.86);opacity:1}44%,100%{transform:scale(2.2);opacity:0}}
+  @keyframes planPress{0%,12%{opacity:1}45%,91%{opacity:.15}}
+  @keyframes planScan{from{transform:translateX(-64px)}to{transform:translateX(200px)}}
+  @keyframes planAdvance{0%,73%,100%{opacity:.55}26%,37%{opacity:1}}
+}
